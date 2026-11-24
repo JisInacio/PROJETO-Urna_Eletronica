@@ -232,12 +232,10 @@ public class TelaVotacao extends javax.swing.JFrame {
         jPanel3.add(jPanel18, new org.netbeans.lib.awtextra.AbsoluteConstraints(177, 120, -1, -1));
 
         jLabel1.setFont(new java.awt.Font("Segoe UI", 0, 16)); // NOI18N
-        jLabel1.setForeground(new java.awt.Color(0, 0, 0));
         jLabel1.setText("Partido:");
         jPanel3.add(jLabel1, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 290, -1, 40));
 
         jLabel3.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel3.setForeground(new java.awt.Color(0, 0, 0));
         jLabel3.setText("Estado :");
         jPanel3.add(jLabel3, new org.netbeans.lib.awtextra.AbsoluteConstraints(440, 60, -1, -1));
 
@@ -247,32 +245,26 @@ public class TelaVotacao extends javax.swing.JFrame {
         jPanel3.add(jComboBox1, new org.netbeans.lib.awtextra.AbsoluteConstraints(540, 60, 60, 25));
 
         jLabel4.setFont(new java.awt.Font("Segoe UI", 1, 36)); // NOI18N
-        jLabel4.setForeground(new java.awt.Color(0, 0, 0));
         jLabel4.setText("Presidente");
         jPanel3.add(jLabel4, new org.netbeans.lib.awtextra.AbsoluteConstraints(21, 54, -1, -1));
 
         jLabel7.setFont(new java.awt.Font("Segoe UI", 0, 18)); // NOI18N
-        jLabel7.setForeground(new java.awt.Color(0, 0, 0));
         jLabel7.setText("para confirmar este voto");
         jPanel3.add(jLabel7, new org.netbeans.lib.awtextra.AbsoluteConstraints(110, 550, 210, -1));
 
         jLabel8.setFont(new java.awt.Font("Segoe UI", 0, 18)); // NOI18N
-        jLabel8.setForeground(new java.awt.Color(0, 0, 0));
         jLabel8.setText("Aperte a tecla:");
         jPanel3.add(jLabel8, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 520, 130, -1));
 
         jLabel9.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel9.setForeground(new java.awt.Color(0, 0, 0));
         jLabel9.setText("CONFIRMA");
         jPanel3.add(jLabel9, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 550, 100, -1));
 
         jLabel10.setFont(new java.awt.Font("Segoe UI", 0, 18)); // NOI18N
-        jLabel10.setForeground(new java.awt.Color(0, 0, 0));
         jLabel10.setText(" para reiniciar este voto");
         jPanel3.add(jLabel10, new org.netbeans.lib.awtextra.AbsoluteConstraints(90, 580, 210, -1));
 
         jLabel11.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel11.setForeground(new java.awt.Color(0, 0, 0));
         jLabel11.setText("CORRIGE");
         jPanel3.add(jLabel11, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 580, 80, -1));
 
@@ -357,12 +349,10 @@ public class TelaVotacao extends javax.swing.JFrame {
         jPanel3.add(jPanel27, new org.netbeans.lib.awtextra.AbsoluteConstraints(130, 10, 90, -1));
 
         jLabel5.setFont(new java.awt.Font("Segoe UI", 0, 16)); // NOI18N
-        jLabel5.setForeground(new java.awt.Color(0, 0, 0));
         jLabel5.setText("Numero :");
         jPanel3.add(jLabel5, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 150, -1, 40));
 
         jLabel6.setFont(new java.awt.Font("Segoe UI", 0, 16)); // NOI18N
-        jLabel6.setForeground(new java.awt.Color(0, 0, 0));
         jLabel6.setText("Nome:");
         jPanel3.add(jLabel6, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 250, -1, 40));
 
@@ -387,7 +377,6 @@ public class TelaVotacao extends javax.swing.JFrame {
         labelCargoFoto.setText("cargo do candidato");
         jPanel3.add(labelCargoFoto, new org.netbeans.lib.awtextra.AbsoluteConstraints(430, 380, -1, -1));
 
-        jLabel12.setForeground(new java.awt.Color(0, 0, 0));
         jLabel12.setText("Vice-presidente");
         jPanel3.add(jLabel12, new org.netbeans.lib.awtextra.AbsoluteConstraints(430, 420, -1, -1));
 
@@ -647,7 +636,6 @@ public class TelaVotacao extends javax.swing.JFrame {
 
         BotaoCorrige.setBackground(new java.awt.Color(249, 168, 37));
         BotaoCorrige.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
-        BotaoCorrige.setForeground(new java.awt.Color(0, 0, 0));
         BotaoCorrige.setText("CORRIGE");
         BotaoCorrige.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
         BotaoCorrige.addActionListener(this::BotaoCorrigeActionPerformed);
@@ -669,9 +657,8 @@ public class TelaVotacao extends javax.swing.JFrame {
 
         jPanel5.setBackground(new java.awt.Color(255, 255, 255));
 
-        BotaoBranco.setBackground(new java.awt.Color(255, 255, 255));
+        BotaoBranco.setBackground(new java.awt.Color(249, 249, 249));
         BotaoBranco.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
-        BotaoBranco.setForeground(new java.awt.Color(0, 0, 0));
         BotaoBranco.setText("BRANCO");
         BotaoBranco.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
         BotaoBranco.addActionListener(this::BotaoBrancoActionPerformed);
@@ -680,17 +667,11 @@ public class TelaVotacao extends javax.swing.JFrame {
         jPanel5.setLayout(jPanel5Layout);
         jPanel5Layout.setHorizontalGroup(
             jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel5Layout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(BotaoBranco, javax.swing.GroupLayout.DEFAULT_SIZE, 147, Short.MAX_VALUE)
-                .addContainerGap())
+            .addComponent(BotaoBranco, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, 159, Short.MAX_VALUE)
         );
         jPanel5Layout.setVerticalGroup(
             jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel5Layout.createSequentialGroup()
-                .addGap(29, 29, 29)
-                .addComponent(BotaoBranco, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addGap(33, 33, 33))
+            .addComponent(BotaoBranco, javax.swing.GroupLayout.DEFAULT_SIZE, 150, Short.MAX_VALUE)
         );
 
         jPanel1.add(jPanel5, new org.netbeans.lib.awtextra.AbsoluteConstraints(961, 15, -1, 150));
@@ -699,7 +680,6 @@ public class TelaVotacao extends javax.swing.JFrame {
 
         BotaoConfirma.setBackground(new java.awt.Color(92, 184, 92));
         BotaoConfirma.setFont(new java.awt.Font("Segoe UI", 1, 22)); // NOI18N
-        BotaoConfirma.setForeground(new java.awt.Color(0, 0, 0));
         BotaoConfirma.setText("CONFIRMA");
         BotaoConfirma.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
         BotaoConfirma.addActionListener(this::BotaoConfirmaActionPerformed);
@@ -822,7 +802,7 @@ public class TelaVotacao extends javax.swing.JFrame {
             );
 
             if (resposta == JOptionPane.YES_OPTION) {
-
+                limparVoto();
                 JOptionPane.showMessageDialog(
                     this, "Escolha confirmada visualmente.\n" + "O registro no banco ainda não foi implementado.");
 
@@ -848,7 +828,7 @@ public class TelaVotacao extends javax.swing.JFrame {
         );
 
         if (resposta == JOptionPane.YES_OPTION) {
-
+            limparVoto();
             JOptionPane.showMessageDialog(this, "Escolha confirmada visualmente.\n" + "O registro no banco ainda não foi implementado.");
 
         }    }//GEN-LAST:event_BotaoConfirmaActionPerformed
