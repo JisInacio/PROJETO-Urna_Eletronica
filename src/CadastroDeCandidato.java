@@ -62,6 +62,59 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
         jComboBox1.setBorder(javax.swing.BorderFactory.createLineBorder(java.awt.Color.GRAY));
         jComboBox1.setBackground(java.awt.Color.WHITE);
         jComboBox1.setOpaque(true);
+        // Vice começa oculto; só aparece se marcar "Sim"
+        mostrarVice(false);
+        jRadioButton2.addActionListener(evt -> mostrarVice(true));
+
+        // Clique nas fotos para selecionar a imagem
+        configurarSelecaoFoto(labelFoto1); // foto do vice
+        configurarSelecaoFoto(labelFoto2); // foto do candidato
+        
+    }
+        // Verifica se todos os campos obrigatórios foram preenchidos
+    private boolean validarCampos() {
+        if (jTextField1.getText().trim().isEmpty() || jTextField1.getText().equals("Nome do Cadidato")) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Preencha o nome completo do candidato.", "Atenção", javax.swing.JOptionPane.WARNING_MESSAGE);
+            jTextField1.requestFocus();
+            return false;
+        }
+        if (jTextField2.getText().trim().isEmpty() || jTextField2.getText().equals("000.000.000-00")) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Preencha o CPF.", "Atenção", javax.swing.JOptionPane.WARNING_MESSAGE);
+            jTextField2.requestFocus();
+            return false;
+        }
+        if (jTextField3.getText().trim().isEmpty() || jTextField3.getText().equals("00")) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Preencha o número do candidato.", "Atenção", javax.swing.JOptionPane.WARNING_MESSAGE);
+            jTextField3.requestFocus();
+            return false;
+        }
+        if (jTextField4.getText().trim().isEmpty()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Preencha o partido.", "Atenção", javax.swing.JOptionPane.WARNING_MESSAGE);
+            jTextField4.requestFocus();
+            return false;
+        }
+        if (labelFoto2.getIcon() == null) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Selecione a fotografia do candidato.", "Atenção", javax.swing.JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (!jRadioButton2.isSelected() && !jRadioButton3.isSelected()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Informe se o candidato possui vice.", "Atenção", javax.swing.JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+
+        // Só valida o vice se marcou "Sim"
+        if (jRadioButton2.isSelected()) {
+            if (jTextField5.getText().trim().isEmpty() || jTextField5.getText().equals("Nome do Vice")) {
+                javax.swing.JOptionPane.showMessageDialog(this, "Preencha o nome do vice.", "Atenção", javax.swing.JOptionPane.WARNING_MESSAGE);
+                jTextField5.requestFocus();
+                return false;
+            }
+            if (labelFoto1.getIcon() == null) {
+                javax.swing.JOptionPane.showMessageDialog(this, "Selecione a fotografia do vice.", "Atenção", javax.swing.JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -101,9 +154,10 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
         jTextField5 = new javax.swing.JTextField();
         labelFoto2 = new javax.swing.JLabel();
         jLabel11 = new javax.swing.JLabel();
+        jButton1 = new javax.swing.JButton();
+        jButton2 = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-        setPreferredSize(new java.awt.Dimension(1150, 720));
         setResizable(false);
 
         jPanel1.setBackground(new java.awt.Color(233, 231, 221));
@@ -164,14 +218,14 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
         jLabel8.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
         jLabel8.setText("Fotografia do vice :");
         jLabel8.setEnabled(false);
-        jPanel3.add(jLabel8, new org.netbeans.lib.awtextra.AbsoluteConstraints(620, 540, 250, 80));
+        jPanel3.add(jLabel8, new org.netbeans.lib.awtextra.AbsoluteConstraints(560, 540, 250, 80));
 
         labelFoto1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelFoto1.setText("Selecionar Foto");
         labelFoto1.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
         labelFoto1.setEnabled(false);
         labelFoto1.setOpaque(true);
-        jPanel3.add(labelFoto1, new org.netbeans.lib.awtextra.AbsoluteConstraints(850, 530, 130, 110));
+        jPanel3.add(labelFoto1, new org.netbeans.lib.awtextra.AbsoluteConstraints(790, 530, 130, 110));
 
         jLabel9.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel9.setText("O cadidato possui vice?");
@@ -247,13 +301,13 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
         jLabel10.setFont(new java.awt.Font("Segoe UI", 1, 16)); // NOI18N
         jLabel10.setText("Nome Completo");
         jLabel10.setEnabled(false);
-        jPanel3.add(jLabel10, new org.netbeans.lib.awtextra.AbsoluteConstraints(601, 463, 221, 32));
+        jPanel3.add(jLabel10, new org.netbeans.lib.awtextra.AbsoluteConstraints(570, 460, 221, 32));
 
         jTextField5.setFont(new java.awt.Font("Segoe UI", 0, 18)); // NOI18N
         jTextField5.setText("Nome do Vice");
         jTextField5.setEnabled(false);
         jTextField5.addActionListener(this::jTextField5ActionPerformed);
-        jPanel3.add(jTextField5, new org.netbeans.lib.awtextra.AbsoluteConstraints(600, 490, 466, 35));
+        jPanel3.add(jTextField5, new org.netbeans.lib.awtextra.AbsoluteConstraints(570, 490, 466, 35));
 
         labelFoto2.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelFoto2.setText("Selecionar Foto");
@@ -264,6 +318,20 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
         jLabel11.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
         jLabel11.setText("Fotografia do candidato");
         jPanel3.add(jLabel11, new org.netbeans.lib.awtextra.AbsoluteConstraints(15, 463, -1, 33));
+
+        jButton1.setBackground(new java.awt.Color(255, 51, 51));
+        jButton1.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jButton1.setForeground(new java.awt.Color(255, 255, 255));
+        jButton1.setText("CANCELAR");
+        jButton1.addActionListener(this::jButton1ActionPerformed);
+        jPanel3.add(jButton1, new org.netbeans.lib.awtextra.AbsoluteConstraints(940, 600, 120, 30));
+
+        jButton2.setBackground(new java.awt.Color(51, 255, 0));
+        jButton2.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jButton2.setForeground(new java.awt.Color(255, 255, 255));
+        jButton2.setText("CADASTRAR");
+        jButton2.addActionListener(this::jButton2ActionPerformed);
+        jPanel3.add(jButton2, new org.netbeans.lib.awtextra.AbsoluteConstraints(940, 540, 120, 30));
 
         javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
         jPanel2.setLayout(jPanel2Layout);
@@ -307,16 +375,77 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
     }//GEN-LAST:event_jTextField4ActionPerformed
 
     private void jRadioButton3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jRadioButton3ActionPerformed
-        // TODO add your handling code here:
+        mostrarVice(false);
     }//GEN-LAST:event_jRadioButton3ActionPerformed
 
     private void jTextField5ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField5ActionPerformed
-        
+
     }//GEN-LAST:event_jTextField5ActionPerformed
 
-    /**
-     * @param args the command line arguments
-     */
+    private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
+        int resp = javax.swing.JOptionPane.showConfirmDialog(this, "Deseja cancelar o cadastro?", "Cancelar", javax.swing.JOptionPane.YES_NO_OPTION);
+        if (resp == javax.swing.JOptionPane.YES_OPTION) {
+            dispose();
+        }
+    }//GEN-LAST:event_jButton1ActionPerformed
+
+    private void jButton2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton2ActionPerformed
+        // TODO add your handling code here:
+    if (validarCampos()) {
+        javax.swing.JOptionPane.showMessageDialog(this, "Candidato cadastrado com sucesso!");
+        // aqui entra o código que salva os dados
+    }
+    }//GEN-LAST:event_jButton2ActionPerformed
+
+    // Mostra ou oculta os campos do vice
+    private void mostrarVice(boolean mostrar) {
+        jLabel8.setVisible(mostrar);
+        labelFoto1.setVisible(mostrar);
+        jLabel10.setVisible(mostrar);
+        jTextField5.setVisible(mostrar);
+
+        jLabel8.setEnabled(mostrar);
+        labelFoto1.setEnabled(mostrar);
+        jLabel10.setEnabled(mostrar);
+        jTextField5.setEnabled(mostrar);
+    }
+
+    // Deixa o label clicável para escolher uma foto
+    private void configurarSelecaoFoto(javax.swing.JLabel label) {
+        label.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        label.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                if (label.isEnabled()) {
+                    selecionarFoto(label);
+                }
+            }
+        });
+    }
+
+    // Abre o seletor de arquivos e exibe a imagem escolhida no label
+    private void selecionarFoto(javax.swing.JLabel label) {
+        javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
+        chooser.setDialogTitle("Selecionar Foto");
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
+                "Imagens (*.jpg, *.jpeg, *.png, *.gif)", "jpg", "jpeg", "png", "gif"));
+
+        if (chooser.showOpenDialog(this) == javax.swing.JFileChooser.APPROVE_OPTION) {
+            java.io.File arquivo = chooser.getSelectedFile();
+            javax.swing.ImageIcon icone = new javax.swing.ImageIcon(arquivo.getAbsolutePath());
+
+            if (icone.getIconWidth() <= 0) {
+                javax.swing.JOptionPane.showMessageDialog(this, "Não foi possível carregar a imagem.");
+                return;
+            }
+
+            java.awt.Image imagem = icone.getImage().getScaledInstance(
+                    label.getWidth() - 2, label.getHeight() - 2, java.awt.Image.SCALE_SMOOTH);
+            label.setIcon(new javax.swing.ImageIcon(imagem));
+            label.setText("");
+        }
+    }
+
     public static void main(String args[]) {
         /* Set the Nimbus look and feel */
         //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
@@ -341,6 +470,8 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.ButtonGroup buttonGroup1;
+    private javax.swing.JButton jButton1;
+    private javax.swing.JButton jButton2;
     private javax.swing.JComboBox<String> jComboBox1;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel10;
