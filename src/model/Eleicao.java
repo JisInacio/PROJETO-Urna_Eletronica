@@ -1,3 +1,5 @@
+package model;
+
 public class Eleicao {
     private int id_eleicao;
     private String descricao,status_eleicao,data_inicio,data_fim;

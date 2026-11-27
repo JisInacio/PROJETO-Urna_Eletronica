@@ -1,3 +1,5 @@
+package model;
+
 public class Eleitor {
     private int id_eleitor;
     private String nome,cpf_titulo,zona,secao;

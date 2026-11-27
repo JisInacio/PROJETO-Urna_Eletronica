@@ -1,10 +1,15 @@
-public class Voto {
-    int id_voto,ed_eleicao,id_cargo;
-    String numero_votado,tipo_voto,data_hora;
+package model;
 
-    public Voto(int id_voto, int ed_eleicao, int id_cargo, String numero_votado, String tipo_voto, String data_hora) {
+
+public class Voto {
+
+    private int id_voto, id_eleicao, id_cargo;
+    private String numero_votado, tipo_voto, data_hora;
+
+    public Voto(int id_voto, int id_eleicao, int id_cargo, String numero_votado, String tipo_voto, String data_hora) {
+
         this.id_voto = id_voto;
-        this.ed_eleicao = ed_eleicao;
+        this.id_eleicao = id_eleicao;
         this.id_cargo = id_cargo;
         this.numero_votado = numero_votado;
         this.tipo_voto = tipo_voto;
@@ -19,12 +24,12 @@ public class Voto {
         this.id_voto = id_voto;
     }
 
-    public int getEd_eleicao() {
-        return ed_eleicao;
+    public int getId_eleicao() {
+        return id_eleicao;
     }
 
-    public void setEd_eleicao(int ed_eleicao) {
-        this.ed_eleicao = ed_eleicao;
+    public void setId_eleicao(int id_eleicao) {
+        this.id_eleicao = id_eleicao;
     }
 
     public int getId_cargo() {
@@ -58,5 +63,4 @@ public class Voto {
     public void setData_hora(String data_hora) {
         this.data_hora = data_hora;
     }
-    
 }

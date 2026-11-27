@@ -1,3 +1,5 @@
+package view;
+
 /*
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
@@ -11,9 +13,9 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
 
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(CadastroDeCandidato.class.getName());
 
-    /**
-     * Creates new form CadastroDeCandidato
-     */
+    private String caminhoFotoCandidato;
+    private String caminhoFotoVice;
+    
     public CadastroDeCandidato() {
         initComponents();
         jComboBox1.setUI(new javax.swing.plaf.basic.BasicComboBoxUI() {
@@ -425,26 +427,43 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
 
     // Abre o seletor de arquivos e exibe a imagem escolhida no label
     private void selecionarFoto(javax.swing.JLabel label) {
-        javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
-        chooser.setDialogTitle("Selecionar Foto");
-        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
-                "Imagens (*.jpg, *.jpeg, *.png, *.gif)", "jpg", "jpeg", "png", "gif"));
 
-        if (chooser.showOpenDialog(this) == javax.swing.JFileChooser.APPROVE_OPTION) {
-            java.io.File arquivo = chooser.getSelectedFile();
-            javax.swing.ImageIcon icone = new javax.swing.ImageIcon(arquivo.getAbsolutePath());
+    javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
 
-            if (icone.getIconWidth() <= 0) {
-                javax.swing.JOptionPane.showMessageDialog(this, "Não foi possível carregar a imagem.");
-                return;
-            }
+    chooser.setDialogTitle("Selecionar Foto");
 
-            java.awt.Image imagem = icone.getImage().getScaledInstance(
-                    label.getWidth() - 2, label.getHeight() - 2, java.awt.Image.SCALE_SMOOTH);
-            label.setIcon(new javax.swing.ImageIcon(imagem));
-            label.setText("");
+    chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
+            "Imagens (*.jpg, *.jpeg, *.png, *.gif)",
+            "jpg", "jpeg", "png", "gif"
+    ));
+
+    if (chooser.showOpenDialog(this) == javax.swing.JFileChooser.APPROVE_OPTION) {
+
+        java.io.File arquivo = chooser.getSelectedFile();
+
+        javax.swing.ImageIcon icone = new javax.swing.ImageIcon(arquivo.getAbsolutePath());
+
+        if (icone.getIconWidth() <= 0) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Não foi possível carregar a imagem.");
+            return;
+        }
+
+        java.awt.Image imagem = icone.getImage().getScaledInstance(
+                label.getWidth() - 2,
+                label.getHeight() - 2,
+                java.awt.Image.SCALE_SMOOTH
+        );
+
+        label.setIcon(new javax.swing.ImageIcon(imagem));
+        label.setText("");
+
+        if (label == labelFoto2) {
+            caminhoFotoCandidato = arquivo.getAbsolutePath();
+        } else if (label == labelFoto1) {
+            caminhoFotoVice = arquivo.getAbsolutePath();
         }
     }
+}
 
     public static void main(String args[]) {
         /* Set the Nimbus look and feel */

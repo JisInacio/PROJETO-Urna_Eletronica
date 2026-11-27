@@ -1,3 +1,5 @@
+package model;
+
 public class Partido {
     private int id_partido, numero_partido;
     private String sigla,nome_partido;

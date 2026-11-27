@@ -1,3 +1,5 @@
+package model;
+
 public class Usuario {
     private int id_usuario;
     private String nome,login,senha,perfil;

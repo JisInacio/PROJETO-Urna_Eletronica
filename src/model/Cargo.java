@@ -1,3 +1,5 @@
+package model;
+
 public class Cargo {
    private int id_cargo,qtd_digitos,ordem_votacao;
    private String nome;
