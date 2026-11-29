@@ -13,7 +13,7 @@ import java.util.ArrayList;
 public class CargoDAO {
 
     // Lista todos os cargos na ordem de votacao
-    public ArrayList<Cargo> listarTodos() {
+    public ArrayList<Cargo> listarTodos() throws SQLException{
 
         ArrayList<Cargo> listaCargos = new ArrayList<>();
 

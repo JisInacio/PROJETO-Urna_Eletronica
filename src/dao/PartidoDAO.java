@@ -68,7 +68,7 @@ public class PartidoDAO {
         return null;
     }
 
-    public ArrayList<Partido> listarTodos() {
+    public ArrayList<Partido> listarTodos() throws SQLException{
 
         ArrayList<Partido> listaPartidos = new ArrayList<>();
 

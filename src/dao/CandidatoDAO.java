@@ -59,6 +59,38 @@ public class CandidatoDAO {
 
         return null;
     }
+    
+    // Verifica se já existe um candidato com esse número
+    public boolean numeroJaCadastrado(String numero) throws SQLException {
+
+        String sql = "SELECT id_candidato FROM candidato WHERE numero = ?";
+
+        try (Connection conexao = Conexao.getConexao();
+             PreparedStatement stmt = conexao.prepareStatement(sql)) {
+
+            stmt.setString(1, numero);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+    
+    // Verifica se já existe um candidato com esse CPF
+    public boolean cpfJaCadastrado(String cpf) throws SQLException {
+
+        String sql = "SELECT id_candidato FROM candidato WHERE cpf = ?";
+
+        try (Connection conexao = Conexao.getConexao();
+             PreparedStatement stmt = conexao.prepareStatement(sql)) {
+
+            stmt.setString(1, cpf);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
 
     // Lista todos os candidatos
     public ArrayList<Candidato> listarTodos() throws SQLException {
@@ -159,5 +191,21 @@ public class CandidatoDAO {
             stmt.setInt(1, idCandidato);
             stmt.executeUpdate();
         }
+    }
+    
+    public int proximoId() throws SQLException {
+
+    String sql = "SELECT COALESCE(MAX(id_candidato), 0) + 1 AS proximo_id FROM candidato";
+
+    try (Connection conexao = Conexao.getConexao();
+         PreparedStatement stmt = conexao.prepareStatement(sql);
+         ResultSet rs = stmt.executeQuery()) {
+
+        if (rs.next()) {
+            return rs.getInt("proximo_id");
+        }
+    }
+
+        return 1;
     }
 }
