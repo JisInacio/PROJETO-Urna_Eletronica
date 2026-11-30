@@ -208,4 +208,135 @@ public class CandidatoDAO {
 
         return 1;
     }
+    
+    // Conta os candidatos que estão ativos.
+    public int contarCandidatosAtivos() throws SQLException {
+
+        String sql = "SELECT COUNT(*) AS quantidade "
+                   + "FROM candidato WHERE ativo = TRUE";
+
+        try (Connection conexao = Conexao.getConexao();
+             PreparedStatement stmt = conexao.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            if (rs.next()) {
+                return rs.getInt("quantidade");
+            }
+        }
+
+        return 0;
+    }
+
+    // Conta os candidatos ativos que possuem vice cadastrado.
+    public int contarCandidatosComVice() throws SQLException {
+
+        String sql = "SELECT COUNT(*) AS quantidade "
+                   + "FROM candidato "
+                   + "WHERE ativo = TRUE "
+                   + "AND (nome_vice IS NOT NULL "
+                   + "OR caminho_foto_vice IS NOT NULL)";
+
+        try (Connection conexao = Conexao.getConexao();
+             PreparedStatement stmt = conexao.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            if (rs.next()) {
+                return rs.getInt("quantidade");
+            }
+        }
+
+        return 0;
+    }
+    
+    // Lista os cargos para preencher o filtro.
+    public ArrayList<String> listarCargosParaFiltro() throws SQLException {
+
+        ArrayList<String> lista = new ArrayList<>();
+
+        String sql = "SELECT DISTINCT ca.nome_cargo "
+                + "FROM cargo ca "
+                + "INNER JOIN candidato c ON c.id_cargo = ca.id_cargo "
+                + "ORDER BY ca.nome_cargo";
+
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                lista.add(rs.getString("nome_cargo"));
+            }
+        }
+
+        return lista;
+    }
+
+// Lista os partidos para preencher o filtro.
+    public ArrayList<String> listarPartidosParaFiltro() throws SQLException {
+
+        ArrayList<String> lista = new ArrayList<>();
+
+        String sql = "SELECT DISTINCT p.sigla, p.nome_partido "
+                + "FROM partido p "
+                + "INNER JOIN candidato c ON c.id_partido = p.id_partido "
+                + "ORDER BY p.sigla";
+
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                lista.add(rs.getString("sigla") + " - "
+                        + rs.getString("nome_partido"));
+            }
+        }
+
+        return lista;
+    }
+
+// Busca os candidatos aplicando pesquisa e filtros.
+    public ArrayList<Object[]> listarParaTabela(
+            String pesquisa, String cargo, String partido) throws SQLException {
+
+        ArrayList<Object[]> lista = new ArrayList<>();
+
+        String sql = "SELECT c.nome, c.numero, "
+                + "p.sigla, p.nome_partido, "
+                + "ca.nome_cargo AS nome_cargo "
+                + "FROM candidato c "
+                + "INNER JOIN partido p ON c.id_partido = p.id_partido "
+                + "INNER JOIN cargo ca ON c.id_cargo = ca.id_cargo "
+                + "WHERE (c.nome LIKE ? OR c.numero LIKE ?) "
+                + "AND (? = 'Todos' OR ca.nome_cargo = ?) "
+                + "AND (? = 'Todos' OR CONCAT(p.sigla, ' - ', "
+                + "p.nome_partido) = ?) "
+                + "ORDER BY c.nome";
+
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
+
+            String busca = "%" + pesquisa + "%";
+
+            stmt.setString(1, busca);
+            stmt.setString(2, busca);
+            stmt.setString(3, cargo);
+            stmt.setString(4, cargo);
+            stmt.setString(5, partido);
+            stmt.setString(6, partido);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+
+                while (rs.next()) {
+
+                    String nomePartido = rs.getString("sigla")
+                            + " - " + rs.getString("nome_partido");
+
+                    lista.add(new Object[]{
+                        rs.getString("nome"),
+                        rs.getString("numero"),
+                        nomePartido,
+                        rs.getString("nome_cargo")
+                    });
+                }
+            }
+        }
+
+        return lista;
+    }
+
+
 }

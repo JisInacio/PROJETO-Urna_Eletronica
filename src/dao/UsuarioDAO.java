@@ -93,4 +93,42 @@ public class UsuarioDAO {
             return false;
         }
     }
+    
+     /**
+     * Autentica um usuário que possua perfil de administrador.
+     *
+     * O acesso só é permitido quando login, senha e perfil
+     * correspondem a um registro existente no banco de dados.
+     *
+     * return o usuário autenticado ou null caso não seja encontrado.
+     * throws SQLException caso ocorra algum erro na conexão ou consulta.
+     */
+    
+    public Usuario autenticarAdmin(String login, String senha) throws SQLException {
+
+        String sql = "SELECT id_usuario, nome, login, senha, perfil " + "FROM usuario " + "WHERE login = ? AND senha = ? AND perfil = 'ADMIN'";
+
+        try (Connection conexao = Conexao.getConexao();
+             PreparedStatement stmt = conexao.prepareStatement(sql)) {
+
+            stmt.setString(1, login);
+            stmt.setString(2, senha);
+
+            try (ResultSet resultado = stmt.executeQuery()) {
+
+                if (resultado.next()) {
+
+                    return new Usuario(
+                        resultado.getInt("id_usuario"),
+                        resultado.getString("nome"),
+                        resultado.getString("login"),
+                        resultado.getString("senha"),
+                        resultado.getString("perfil")
+                    );
+                }
+            }
+        }
+
+        return null;
+    }
 }

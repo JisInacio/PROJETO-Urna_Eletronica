@@ -140,4 +140,21 @@ public class PartidoDAO {
             return false;
         }
     }
+    
+    // Conta a quantidade de partidos cadastrados.
+    public int contarPartidos() throws SQLException {
+
+        String sql = "SELECT COUNT(*) AS quantidade FROM partido";
+
+        try (Connection conexao = Conexao.getConexao();
+             PreparedStatement stmt = conexao.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            if (rs.next()) {
+                return rs.getInt("quantidade");
+            }
+        }
+
+        return 0;
+    }
 }

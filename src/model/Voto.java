@@ -4,18 +4,27 @@ package model;
 public class Voto {
 
     private int id_voto, id_eleicao, id_cargo;
-    private String numero_votado, tipo_voto, data_hora;
+    private String numero_votado, tipo_voto, data_hora, regiao;
 
-    public Voto(int id_voto, int id_eleicao, int id_cargo, String numero_votado, String tipo_voto, String data_hora) {
+    public Voto(int id_voto, int id_eleicao, int id_cargo, String numero_votado, String tipo_voto, String data_hora, String regiao) {
 
         this.id_voto = id_voto;
         this.id_eleicao = id_eleicao;
         this.id_cargo = id_cargo;
         this.numero_votado = numero_votado;
         this.tipo_voto = tipo_voto;
+        this.regiao = regiao;
         this.data_hora = data_hora;
     }
 
+    public String getRegiao() {
+        return regiao;
+    }
+
+    public void setRegiao(String regiao) {
+        this.regiao = regiao;
+    }
+    
     public int getId_voto() {
         return id_voto;
     }

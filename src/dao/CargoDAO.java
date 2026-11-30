@@ -71,4 +71,21 @@ public class CargoDAO {
 
         return null;
     }
+    
+    // Conta a quantidade de cargos cadastrados.
+    public int contarCargos() throws SQLException {
+
+        String sql = "SELECT COUNT(*) AS quantidade FROM cargo";
+
+        try (Connection conexao = Conexao.getConexao();
+             PreparedStatement stmt = conexao.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            if (rs.next()) {
+                return rs.getInt("quantidade");
+            }
+        }
+
+        return 0;
+    }
 }

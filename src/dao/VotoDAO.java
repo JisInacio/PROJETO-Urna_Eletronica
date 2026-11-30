@@ -12,11 +12,13 @@ import java.util.ArrayList;
 
 public class VotoDAO {
 
+    // Registra um voto no banco de dados
     public boolean registrarVoto(Voto voto) {
 
         String sql = "INSERT INTO voto "
-                   + "(id_voto, id_eleicao, id_cargo, numero_votado, tipo_voto, data_hora) "
-                   + "VALUES (?, ?, ?, ?, ?, ?)";
+                   + "(id_voto, id_eleicao, id_cargo, numero_votado, "
+                   + "tipo_voto, data_hora, regiao) "
+                   + "VALUES (?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection conexao = Conexao.getConexao();
              PreparedStatement stmt = conexao.prepareStatement(sql)) {
@@ -27,6 +29,7 @@ public class VotoDAO {
             stmt.setString(4, voto.getNumero_votado());
             stmt.setString(5, voto.getTipo_voto());
             stmt.setString(6, voto.getData_hora());
+            stmt.setString(7, voto.getRegiao());
 
             return stmt.executeUpdate() > 0;
 
@@ -36,6 +39,7 @@ public class VotoDAO {
         }
     }
 
+    // Lista todos os votos registrados
     public ArrayList<Voto> listarTodos() {
 
         ArrayList<Voto> listaVotos = new ArrayList<>();
@@ -54,7 +58,8 @@ public class VotoDAO {
                     resultado.getInt("id_cargo"),
                     resultado.getString("numero_votado"),
                     resultado.getString("tipo_voto"),
-                    resultado.getString("data_hora")
+                    resultado.getString("data_hora"),
+                    resultado.getString("regiao")
                 );
 
                 listaVotos.add(voto);
@@ -67,6 +72,7 @@ public class VotoDAO {
         return listaVotos;
     }
 
+    // Conta os votos válidos de um candidato
     public int contarVotosPorCandidato(int idEleicao, int idCargo, String numero) {
 
         String sql = "SELECT COUNT(*) FROM voto "

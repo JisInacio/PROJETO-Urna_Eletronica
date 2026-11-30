@@ -1,6 +1,16 @@
 package view;
 
 import javax.swing.*;
+import dao.CandidatoDAO;
+import dao.CargoDAO;
+import dao.PartidoDAO;
+import model.Candidato;
+import model.Cargo;
+import model.Partido;
+import model.Vice;
+import java.awt.Image;
+import java.sql.SQLException;
+import java.util.ArrayList;
 
 
 public class TelaVotacao extends javax.swing.JFrame {
@@ -10,20 +20,36 @@ public class TelaVotacao extends javax.swing.JFrame {
     
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(TelaVotacao.class.getName());
 
+    // Variáveis responsáveis por controlar a votação atual.
     private String numeroDigitado = "";
     private boolean votoBranco = false;
-    private int quantidadeDigitos = 2;
-    
-    
-    
+    private int quantidadeDigitos = 4;
+    private Candidato candidatoSelecionado = null;
+    private boolean aguardandoAvanco = false;
+
+
+    // Controle da sequência de cargos da eleição.
+    private ArrayList<Cargo> listaCargos = new ArrayList<>();
+    private int indiceCargoAtual = 0;
+    private Cargo cargoAtual = null;
+
+
+    // Acesso aos dados armazenados no banco.
+    private final CandidatoDAO candidatoDAO = new CandidatoDAO();
+    private final CargoDAO cargoDAO = new CargoDAO();
+    private final PartidoDAO partidoDAO = new PartidoDAO();
     
     public TelaVotacao() {
         initComponents();
+        // Inicia os campos numéricos de acordo com a quantidade de dígitos.
+        atualizarNumero();
+    
         
         javax.swing.JButton[] botoes = {
         botao0, botao1, botao2, botao3, botao4,
         botao5, botao6, botao7, botao8, botao9,
-        BotaoBranco, BotaoCorrige, BotaoConfirma};
+        BotaoBranco, BotaoCorrige, BotaoConfirma
+    };
 
     for (javax.swing.JButton botao : botoes) {
         botao.setContentAreaFilled(false);
@@ -31,48 +57,380 @@ public class TelaVotacao extends javax.swing.JFrame {
         botao.setBorderPainted(false);
         botao.setFocusPainted(false);
     }
-    
-    
+
+    // Configuração inicial das informações do candidato
+    limparDadosCandidato();
+
+    // Carrega os cargos cadastrados no banco
+    carregarCargos();
     
     }
     
+    // Atualiza as cores das barrinhas conforme o andamento da votação.
+    private void atualizarBarrasProgresso() {
+
+        javax.swing.JPanel[] barras = {
+            jPanel21, jPanel30, jPanel32, jPanel34
+        };
+
+        for (int i = 0; i < barras.length; i++) {
+
+            barras[i].setOpaque(true);
+
+            if (i < indiceCargoAtual) {
+                // Cargos que já foram concluídos.
+                barras[i].setBackground(new java.awt.Color(92, 184, 92));
+
+            } else if (i == indiceCargoAtual && cargoAtual != null) {
+                // Cargo que está sendo votado no momento.
+                barras[i].setBackground(new java.awt.Color(249, 168, 37));
+
+            } else {
+                // Cargos que ainda não foram iniciados.
+                barras[i].setBackground(java.awt.Color.BLACK);
+            }
+        }
+    }
+    
+    
+    // Adiciona um dígito e procura o candidato quando o número estiver completo.
     private void adicionarDigito(String numero) {
 
-        if (numeroDigitado.length() >= quantidadeDigitos) {
+        if (cargoAtual == null || aguardandoAvanco || votoBranco) {
             return;
         }
 
-        if (votoBranco) {
+        if (numeroDigitado.length() >= quantidadeDigitos) {
+            labelMensagem.setText("TODOS OS DÍGITOS JÁ FORAM INFORMADOS.");
             return;
         }
 
         numeroDigitado += numero;
-
         atualizarNumero();
+
+        if (numeroDigitado.length() == quantidadeDigitos) {
+            buscarCandidato();
+        } else {
+            labelMensagem.setText("CONTINUE DIGITANDO O NÚMERO.");
+        }
     }
 
+    // Atualiza os campos numéricos e mostra somente os necessários para o cargo.
     private void atualizarNumero() {
 
-        Num1.setText("");
-        Num2.setText("");
+        numero1.setText("");
+        numero2.setText("");
+        numero3.setText("");
+        numero4.setText("");
+
+        fundoPretoCampoNumero1.setVisible(quantidadeDigitos >= 1);
+        fundoPretoCampoNumero2.setVisible(quantidadeDigitos >= 2);
+        fundoPretoCampoNumero3.setVisible(quantidadeDigitos >= 3);
+        fundoPretoCampoNumero4.setVisible(quantidadeDigitos >= 4);
 
         if (numeroDigitado.length() >= 1) {
-            Num1.setText(numeroDigitado.substring(0, 1));
+            numero1.setText(numeroDigitado.substring(0, 1));
         }
 
         if (numeroDigitado.length() >= 2) {
-            Num2.setText(numeroDigitado.substring(1, 2));
+            numero2.setText(numeroDigitado.substring(1, 2));
+        }
+
+        if (numeroDigitado.length() >= 3) {
+            numero3.setText(numeroDigitado.substring(2, 3));
+        }
+
+        if (numeroDigitado.length() >= 4) {
+            numero4.setText(numeroDigitado.substring(3, 4));
         }
     }
 
+    // Limpa a escolha atual para permitir uma nova digitação.
     private void limparVoto() {
 
         numeroDigitado = "";
         votoBranco = false;
 
         atualizarNumero();
+        limparDadosCandidato();
     }
-    
+
+    // Carrega os cargos e inicia a votação pelo primeiro da lista.
+    private void carregarCargos() {
+
+        try {
+            listaCargos = cargoDAO.listarTodos();
+
+            if (listaCargos == null || listaCargos.isEmpty()) {
+                cargoAtual = null;
+                labelMensagem.setText("NENHUM CARGO CADASTRADO.");
+                BotaoConfirma.setEnabled(false);
+                BotaoBranco.setEnabled(false);
+                BotaoCorrige.setEnabled(false);
+                return;
+            }
+
+            indiceCargoAtual = 0;
+            atualizarCargoAtual();
+
+        } catch (Exception e) {
+            labelMensagem.setText("ERRO AO CARREGAR OS CARGOS.");
+            BotaoConfirma.setEnabled(false);
+            BotaoBranco.setEnabled(false);
+            BotaoCorrige.setEnabled(false);
+        }
+    }
+
+    // Atualiza o cargo, a quantidade de dígitos e o progresso da votação.
+    private void atualizarCargoAtual() {
+
+        if (indiceCargoAtual >= listaCargos.size()) {
+            finalizarVotacaoVisual();
+            return;
+        }
+
+        cargoAtual = listaCargos.get(indiceCargoAtual);
+        quantidadeDigitos = cargoAtual.getQtd_digitos();
+
+        if (quantidadeDigitos < 1 || quantidadeDigitos > 4) {
+            cargoAtual = null;
+            labelMensagem.setText("QUANTIDADE DE DÍGITOS INVÁLIDA PARA ESTE CARGO.");
+
+            BotaoConfirma.setEnabled(false);
+            BotaoBranco.setEnabled(false);
+            BotaoCorrige.setEnabled(false);
+            return;
+        }
+
+        // Atualiza o nome do cargo exibido na tela.
+        cargoNome.setText(cargoAtual.getNome());
+
+        // Atualiza as cores das quatro barrinhas.
+        atualizarBarrasProgresso();
+
+        // Limpa os dados do voto anterior e prepara o próximo cargo.
+        limparVoto();
+
+        labelMensagem.setText("AGUARDANDO VOTO...");
+    }
+
+    // Procura o candidato pelo número digitado e pelo cargo atual.
+    private void buscarCandidato() {
+
+        try {
+            candidatoSelecionado = candidatoDAO.buscarPorNumero(
+                numeroDigitado,
+                cargoAtual.getId_cargo()
+            );
+
+            if (candidatoSelecionado == null) {
+                limparDadosCandidato();
+                labelMensagem.setText("NÃO ENCONTRAMOS ESSE NÚMERO.");
+                return;
+            }
+
+            mostrarCandidato(candidatoSelecionado);
+
+        } catch (Exception e) {
+            candidatoSelecionado = null;
+            limparDadosCandidato();
+            labelMensagem.setText("ERRO AO CONSULTAR O CANDIDATO.");
+        }
+    }
+
+    // Exibe as informações somente depois de encontrar o candidato.
+    private void mostrarCandidato(Candidato candidato) {
+
+        // Torna visíveis os campos do candidato encontrado.
+        jLabel6.setVisible(true);
+        jLabel1.setVisible(true);
+
+        labelNomeCandidato1.setVisible(true);
+        labelPartido.setVisible(true);
+        labelFoto1.setVisible(true);
+        labelCargoFoto.setVisible(true);
+
+        labelNomeCandidato1.setText(candidato.getNome());
+
+        try {
+            Partido partido = partidoDAO.buscarPorId(
+                candidato.getId_partido()
+            );
+
+            if (partido != null) {
+                labelPartido.setText(partido.getSigla());
+            } else {
+                labelPartido.setText("PARTIDO NÃO ENCONTRADO");
+            }
+
+        } catch (Exception e) {
+            labelPartido.setText("ERRO AO CONSULTAR PARTIDO");
+        }
+
+        mostrarImagem(labelFoto1, candidato.getCaminho_foto());
+
+        // Verifica se o candidato possui vice cadastrado.
+        Vice vice = candidato.getVice();
+
+        if (vice != null) {
+
+            jLabel12.setVisible(true);
+            jLabel13.setVisible(true);
+            labelFoto.setVisible(true);
+
+            jLabel13.setText(vice.getNome());
+            mostrarImagem(labelFoto, vice.getCaminho_foto());
+
+        } else {
+
+            jLabel12.setVisible(false);
+            jLabel13.setVisible(false);
+            labelFoto.setVisible(false);
+        }
+
+        labelMensagem.setText("CANDIDATO ENCONTRADO.");
+    }
+
+    // Carrega uma imagem e ajusta seu tamanho ao espaço disponível.
+    private void mostrarImagem(javax.swing.JLabel label, String caminho) {
+
+        if (caminho == null || caminho.trim().isEmpty()) {
+            label.setIcon(null);
+            label.setText("Sem foto");
+            return;
+        }
+
+        ImageIcon imagem = new ImageIcon(caminho);
+
+        if (imagem.getIconWidth() <= 0) {
+            label.setIcon(null);
+            label.setText("Sem foto");
+            return;
+        }
+
+        int largura = label.getWidth();
+        int altura = label.getHeight();
+
+        if (largura <= 0 || altura <= 0) {
+            label.setIcon(null);
+            label.setText("Sem foto");
+            return;
+        }
+
+        Image imagemRedimensionada = imagem.getImage().getScaledInstance(
+            largura,
+            altura,
+            Image.SCALE_SMOOTH
+        );
+
+        label.setText("");
+        label.setIcon(new ImageIcon(imagemRedimensionada));
+    }
+
+    // Oculta e limpa todas as informações do candidato.
+    private void limparDadosCandidato() {
+
+        candidatoSelecionado = null;
+
+        // Oculta os rótulos e os dados do candidato.
+        jLabel6.setVisible(false);
+        jLabel1.setVisible(false);
+
+        labelNomeCandidato1.setVisible(false);
+        labelPartido.setVisible(false);
+        labelFoto1.setVisible(false);
+        labelCargoFoto.setVisible(false);
+
+        // Limpa os textos e as imagens.
+        labelNomeCandidato1.setText("");
+        labelPartido.setText("");
+
+        labelFoto1.setIcon(null);
+        labelFoto1.setText("foto do candidato");
+
+        labelFoto.setIcon(null);
+        labelFoto.setText("foto do vice");
+
+        // O vice também começa oculto.
+        jLabel12.setVisible(false);
+        jLabel13.setVisible(false);
+        labelFoto.setVisible(false);
+    }
+
+    // Confirma visualmente a escolha e avança para o próximo cargo.
+    private void confirmarVotoVisual() {
+
+        if (aguardandoAvanco || cargoAtual == null) {
+            return;
+        }
+
+        if (!votoBranco && numeroDigitado.isEmpty()) {
+            labelMensagem.setText("DIGITE O NÚMERO OU SELECIONE BRANCO.");
+            return;
+        }
+
+        if (!votoBranco && numeroDigitado.length() < quantidadeDigitos) {
+            labelMensagem.setText("FALTAM DÍGITOS PARA COMPLETAR O NÚMERO.");
+            return;
+        }
+
+        if (!votoBranco && candidatoSelecionado == null) {
+            labelMensagem.setText("NÚMERO INVÁLIDO. CORRIJA O VOTO.");
+            return;
+        }
+
+        aguardandoAvanco = true;
+
+        if (votoBranco) {
+            labelMensagem.setText("VOTO EM BRANCO CONFIRMADO.");
+        } else {
+            labelMensagem.setText("VOTO CONFIRMADO.");
+        }
+
+        // Aguarda um instante para o eleitor visualizar a confirmação.
+        javax.swing.Timer temporizador = new javax.swing.Timer(1200, evento -> {
+            aguardandoAvanco = false;
+            indiceCargoAtual++;
+
+            if (indiceCargoAtual < listaCargos.size()) {
+                atualizarCargoAtual();
+                labelMensagem.setText("PRÓXIMO CARGO: " + cargoAtual.getNome());
+            } else {
+                finalizarVotacaoVisual();
+            }
+        });
+
+        temporizador.setRepeats(false);
+        temporizador.start();
+    }
+
+    // Apresenta a mensagem final quando todos os cargos forem concluídos.
+    private void finalizarVotacaoVisual() {
+
+        cargoAtual = null;
+
+        limparVoto();
+
+        cargoNome.setText("VOTAÇÃO ENCERRADA");
+
+        labelMensagem.setText("FIM DA VOTAÇÃO. OBRIGADO!");
+
+        BotaoConfirma.setEnabled(false);
+        BotaoBranco.setEnabled(false);
+        BotaoCorrige.setEnabled(false);
+
+        botao0.setEnabled(false);
+        botao1.setEnabled(false);
+        botao2.setEnabled(false);
+        botao3.setEnabled(false);
+        botao4.setEnabled(false);
+        botao5.setEnabled(false);
+        botao6.setEnabled(false);
+        botao7.setEnabled(false);
+        botao8.setEnabled(false);
+        botao9.setEnabled(false);
+    }
+
 
 
     @SuppressWarnings("unchecked")
@@ -81,19 +439,21 @@ public class TelaVotacao extends javax.swing.JFrame {
 
         jButton3 = new javax.swing.JButton();
         jLabel2 = new javax.swing.JLabel();
+        jPanel24 = new javax.swing.JPanel();
+        jPanel28 = new javax.swing.JPanel();
+        jPanel27 = new javax.swing.JPanel();
+        jPanel23 = new javax.swing.JPanel();
+        jPanel25 = new javax.swing.JPanel();
+        jPanel26 = new javax.swing.JPanel();
+        jPanel29 = new javax.swing.JPanel();
+        jPanel19 = new javax.swing.JPanel();
         jPanel1 = new javax.swing.JPanel();
         jPanel2 = new javax.swing.JPanel();
         jPanel3 = new javax.swing.JPanel();
-        jPanel7 = new javax.swing.JPanel();
-        painel1 = new javax.swing.JPanel();
-        Num1 = new javax.swing.JLabel();
-        jPanel18 = new javax.swing.JPanel();
-        painel2 = new javax.swing.JPanel();
-        Num2 = new javax.swing.JLabel();
         jLabel1 = new javax.swing.JLabel();
         jLabel3 = new javax.swing.JLabel();
-        jComboBox1 = new javax.swing.JComboBox<>();
-        jLabel4 = new javax.swing.JLabel();
+        comboEstado = new javax.swing.JComboBox<>();
+        cargoNome = new javax.swing.JLabel();
         jLabel7 = new javax.swing.JLabel();
         jLabel8 = new javax.swing.JLabel();
         jLabel9 = new javax.swing.JLabel();
@@ -101,9 +461,6 @@ public class TelaVotacao extends javax.swing.JFrame {
         jLabel11 = new javax.swing.JLabel();
         jPanel21 = new javax.swing.JPanel();
         jPanel22 = new javax.swing.JPanel();
-        jPanel24 = new javax.swing.JPanel();
-        jPanel28 = new javax.swing.JPanel();
-        jPanel27 = new javax.swing.JPanel();
         jLabel5 = new javax.swing.JLabel();
         jLabel6 = new javax.swing.JLabel();
         labelPartido = new javax.swing.JLabel();
@@ -114,6 +471,24 @@ public class TelaVotacao extends javax.swing.JFrame {
         jLabel13 = new javax.swing.JLabel();
         labelFoto1 = new javax.swing.JLabel();
         labelMensagem = new javax.swing.JLabel();
+        jPanel30 = new javax.swing.JPanel();
+        jPanel31 = new javax.swing.JPanel();
+        jPanel32 = new javax.swing.JPanel();
+        jPanel33 = new javax.swing.JPanel();
+        jPanel34 = new javax.swing.JPanel();
+        jPanel35 = new javax.swing.JPanel();
+        fundoPretoCampoNumero1 = new javax.swing.JPanel();
+        fundoBrancoCampoNumero1 = new javax.swing.JPanel();
+        numero1 = new javax.swing.JLabel();
+        fundoPretoCampoNumero2 = new javax.swing.JPanel();
+        fundoBrancoCampoNumero2 = new javax.swing.JPanel();
+        numero2 = new javax.swing.JLabel();
+        fundoPretoCampoNumero3 = new javax.swing.JPanel();
+        fundoBrancoCampoNumero3 = new javax.swing.JPanel();
+        numero3 = new javax.swing.JLabel();
+        fundoPretoCampoNumero4 = new javax.swing.JPanel();
+        fundoBrancoCampoNumero4 = new javax.swing.JPanel();
+        numero4 = new javax.swing.JLabel();
         jPanel8 = new javax.swing.JPanel();
         botao2 = new javax.swing.JButton();
         jPanel9 = new javax.swing.JPanel();
@@ -145,6 +520,122 @@ public class TelaVotacao extends javax.swing.JFrame {
 
         jLabel2.setText("jLabel2");
 
+        jPanel24.setBackground(new java.awt.Color(0, 0, 0));
+
+        javax.swing.GroupLayout jPanel24Layout = new javax.swing.GroupLayout(jPanel24);
+        jPanel24.setLayout(jPanel24Layout);
+        jPanel24Layout.setHorizontalGroup(
+            jPanel24Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 160, Short.MAX_VALUE)
+        );
+        jPanel24Layout.setVerticalGroup(
+            jPanel24Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 10, Short.MAX_VALUE)
+        );
+
+        jPanel28.setBackground(new java.awt.Color(0, 0, 0));
+
+        javax.swing.GroupLayout jPanel28Layout = new javax.swing.GroupLayout(jPanel28);
+        jPanel28.setLayout(jPanel28Layout);
+        jPanel28Layout.setHorizontalGroup(
+            jPanel28Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 160, Short.MAX_VALUE)
+        );
+        jPanel28Layout.setVerticalGroup(
+            jPanel28Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 10, Short.MAX_VALUE)
+        );
+
+        jPanel27.setBackground(new java.awt.Color(0, 0, 0));
+
+        javax.swing.GroupLayout jPanel27Layout = new javax.swing.GroupLayout(jPanel27);
+        jPanel27.setLayout(jPanel27Layout);
+        jPanel27Layout.setHorizontalGroup(
+            jPanel27Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 120, Short.MAX_VALUE)
+        );
+        jPanel27Layout.setVerticalGroup(
+            jPanel27Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 10, Short.MAX_VALUE)
+        );
+
+        jPanel23.setBackground(new java.awt.Color(0, 0, 0));
+
+        javax.swing.GroupLayout jPanel25Layout = new javax.swing.GroupLayout(jPanel25);
+        jPanel25.setLayout(jPanel25Layout);
+        jPanel25Layout.setHorizontalGroup(
+            jPanel25Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 112, Short.MAX_VALUE)
+        );
+        jPanel25Layout.setVerticalGroup(
+            jPanel25Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+        );
+
+        javax.swing.GroupLayout jPanel23Layout = new javax.swing.GroupLayout(jPanel23);
+        jPanel23.setLayout(jPanel23Layout);
+        jPanel23Layout.setHorizontalGroup(
+            jPanel23Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 170, Short.MAX_VALUE)
+            .addGroup(jPanel23Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel23Layout.createSequentialGroup()
+                    .addGap(0, 0, Short.MAX_VALUE)
+                    .addComponent(jPanel25, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
+        );
+        jPanel23Layout.setVerticalGroup(
+            jPanel23Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+            .addGroup(jPanel23Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(jPanel23Layout.createSequentialGroup()
+                    .addContainerGap()
+                    .addComponent(jPanel25, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addContainerGap()))
+        );
+
+        jPanel26.setBackground(new java.awt.Color(0, 0, 0));
+
+        javax.swing.GroupLayout jPanel29Layout = new javax.swing.GroupLayout(jPanel29);
+        jPanel29.setLayout(jPanel29Layout);
+        jPanel29Layout.setHorizontalGroup(
+            jPanel29Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 112, Short.MAX_VALUE)
+        );
+        jPanel29Layout.setVerticalGroup(
+            jPanel29Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+        );
+
+        javax.swing.GroupLayout jPanel26Layout = new javax.swing.GroupLayout(jPanel26);
+        jPanel26.setLayout(jPanel26Layout);
+        jPanel26Layout.setHorizontalGroup(
+            jPanel26Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 170, Short.MAX_VALUE)
+            .addGroup(jPanel26Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel26Layout.createSequentialGroup()
+                    .addGap(0, 0, Short.MAX_VALUE)
+                    .addComponent(jPanel29, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
+        );
+        jPanel26Layout.setVerticalGroup(
+            jPanel26Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+            .addGroup(jPanel26Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(jPanel26Layout.createSequentialGroup()
+                    .addContainerGap()
+                    .addComponent(jPanel29, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addContainerGap()))
+        );
+
+        javax.swing.GroupLayout jPanel19Layout = new javax.swing.GroupLayout(jPanel19);
+        jPanel19.setLayout(jPanel19Layout);
+        jPanel19Layout.setHorizontalGroup(
+            jPanel19Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 100, Short.MAX_VALUE)
+        );
+        jPanel19Layout.setVerticalGroup(
+            jPanel19Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 100, Short.MAX_VALUE)
+        );
+
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         setResizable(false);
 
@@ -158,80 +649,6 @@ public class TelaVotacao extends javax.swing.JFrame {
         jPanel3.setBackground(new java.awt.Color(255, 255, 255));
         jPanel3.setLayout(new org.netbeans.lib.awtextra.AbsoluteLayout());
 
-        jPanel7.setBackground(new java.awt.Color(0, 0, 0));
-
-        painel1.setBackground(new java.awt.Color(255, 255, 255));
-
-        Num1.setFont(new java.awt.Font("Segoe UI", 1, 48)); // NOI18N
-        Num1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-
-        javax.swing.GroupLayout painel1Layout = new javax.swing.GroupLayout(painel1);
-        painel1.setLayout(painel1Layout);
-        painel1Layout.setHorizontalGroup(
-            painel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(Num1, javax.swing.GroupLayout.DEFAULT_SIZE, 82, Short.MAX_VALUE)
-        );
-        painel1Layout.setVerticalGroup(
-            painel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(Num1, javax.swing.GroupLayout.DEFAULT_SIZE, 104, Short.MAX_VALUE)
-        );
-
-        javax.swing.GroupLayout jPanel7Layout = new javax.swing.GroupLayout(jPanel7);
-        jPanel7.setLayout(jPanel7Layout);
-        jPanel7Layout.setHorizontalGroup(
-            jPanel7Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel7Layout.createSequentialGroup()
-                .addGap(3, 3, 3)
-                .addComponent(painel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addGap(3, 3, 3))
-        );
-        jPanel7Layout.setVerticalGroup(
-            jPanel7Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel7Layout.createSequentialGroup()
-                .addGap(3, 3, 3)
-                .addComponent(painel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addGap(3, 3, 3))
-        );
-
-        jPanel3.add(jPanel7, new org.netbeans.lib.awtextra.AbsoluteConstraints(83, 120, -1, -1));
-
-        jPanel18.setBackground(new java.awt.Color(0, 0, 0));
-
-        painel2.setBackground(new java.awt.Color(255, 255, 255));
-
-        Num2.setFont(new java.awt.Font("Segoe UI", 1, 48)); // NOI18N
-        Num2.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-
-        javax.swing.GroupLayout painel2Layout = new javax.swing.GroupLayout(painel2);
-        painel2.setLayout(painel2Layout);
-        painel2Layout.setHorizontalGroup(
-            painel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(Num2, javax.swing.GroupLayout.DEFAULT_SIZE, 83, Short.MAX_VALUE)
-        );
-        painel2Layout.setVerticalGroup(
-            painel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(Num2, javax.swing.GroupLayout.DEFAULT_SIZE, 104, Short.MAX_VALUE)
-        );
-
-        javax.swing.GroupLayout jPanel18Layout = new javax.swing.GroupLayout(jPanel18);
-        jPanel18.setLayout(jPanel18Layout);
-        jPanel18Layout.setHorizontalGroup(
-            jPanel18Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel18Layout.createSequentialGroup()
-                .addGap(3, 3, 3)
-                .addComponent(painel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addGap(3, 3, 3))
-        );
-        jPanel18Layout.setVerticalGroup(
-            jPanel18Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel18Layout.createSequentialGroup()
-                .addGap(3, 3, 3)
-                .addComponent(painel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addGap(3, 3, 3))
-        );
-
-        jPanel3.add(jPanel18, new org.netbeans.lib.awtextra.AbsoluteConstraints(177, 120, -1, -1));
-
         jLabel1.setFont(new java.awt.Font("Segoe UI", 0, 16)); // NOI18N
         jLabel1.setText("Partido:");
         jPanel3.add(jLabel1, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 290, -1, 40));
@@ -240,14 +657,14 @@ public class TelaVotacao extends javax.swing.JFrame {
         jLabel3.setText("Estado :");
         jPanel3.add(jLabel3, new org.netbeans.lib.awtextra.AbsoluteConstraints(440, 60, -1, -1));
 
-        jComboBox1.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO" }));
-        jComboBox1.setBorder(null);
-        jComboBox1.addActionListener(this::jComboBox1ActionPerformed);
-        jPanel3.add(jComboBox1, new org.netbeans.lib.awtextra.AbsoluteConstraints(540, 60, 60, 25));
+        comboEstado.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO" }));
+        comboEstado.setBorder(null);
+        comboEstado.addActionListener(this::comboEstadoActionPerformed);
+        jPanel3.add(comboEstado, new org.netbeans.lib.awtextra.AbsoluteConstraints(540, 60, 60, 25));
 
-        jLabel4.setFont(new java.awt.Font("Segoe UI", 1, 36)); // NOI18N
-        jLabel4.setText("Presidente");
-        jPanel3.add(jLabel4, new org.netbeans.lib.awtextra.AbsoluteConstraints(21, 54, -1, -1));
+        cargoNome.setFont(new java.awt.Font("Segoe UI", 1, 36)); // NOI18N
+        cargoNome.setText("Cargo");
+        jPanel3.add(cargoNome, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 50, -1, -1));
 
         jLabel7.setFont(new java.awt.Font("Segoe UI", 0, 18)); // NOI18N
         jLabel7.setText("para confirmar este voto");
@@ -286,7 +703,7 @@ public class TelaVotacao extends javax.swing.JFrame {
         jPanel21.setLayout(jPanel21Layout);
         jPanel21Layout.setHorizontalGroup(
             jPanel21Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 112, Short.MAX_VALUE)
+            .addGap(0, 140, Short.MAX_VALUE)
             .addGroup(jPanel21Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                 .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel21Layout.createSequentialGroup()
                     .addGap(0, 0, Short.MAX_VALUE)
@@ -302,52 +719,7 @@ public class TelaVotacao extends javax.swing.JFrame {
                     .addContainerGap()))
         );
 
-        jPanel3.add(jPanel21, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 10, 80, 10));
-
-        jPanel24.setBackground(new java.awt.Color(0, 0, 0));
-
-        javax.swing.GroupLayout jPanel24Layout = new javax.swing.GroupLayout(jPanel24);
-        jPanel24.setLayout(jPanel24Layout);
-        jPanel24Layout.setHorizontalGroup(
-            jPanel24Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 90, Short.MAX_VALUE)
-        );
-        jPanel24Layout.setVerticalGroup(
-            jPanel24Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 10, Short.MAX_VALUE)
-        );
-
-        jPanel3.add(jPanel24, new org.netbeans.lib.awtextra.AbsoluteConstraints(260, 10, 90, -1));
-
-        jPanel28.setBackground(new java.awt.Color(0, 0, 0));
-
-        javax.swing.GroupLayout jPanel28Layout = new javax.swing.GroupLayout(jPanel28);
-        jPanel28.setLayout(jPanel28Layout);
-        jPanel28Layout.setHorizontalGroup(
-            jPanel28Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 90, Short.MAX_VALUE)
-        );
-        jPanel28Layout.setVerticalGroup(
-            jPanel28Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 10, Short.MAX_VALUE)
-        );
-
-        jPanel3.add(jPanel28, new org.netbeans.lib.awtextra.AbsoluteConstraints(400, 10, 90, -1));
-
-        jPanel27.setBackground(new java.awt.Color(0, 0, 0));
-
-        javax.swing.GroupLayout jPanel27Layout = new javax.swing.GroupLayout(jPanel27);
-        jPanel27.setLayout(jPanel27Layout);
-        jPanel27Layout.setHorizontalGroup(
-            jPanel27Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 90, Short.MAX_VALUE)
-        );
-        jPanel27Layout.setVerticalGroup(
-            jPanel27Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 10, Short.MAX_VALUE)
-        );
-
-        jPanel3.add(jPanel27, new org.netbeans.lib.awtextra.AbsoluteConstraints(130, 10, 90, -1));
+        jPanel3.add(jPanel21, new org.netbeans.lib.awtextra.AbsoluteConstraints(5, 10, 140, 10));
 
         jLabel5.setFont(new java.awt.Font("Segoe UI", 0, 16)); // NOI18N
         jLabel5.setText("Numero :");
@@ -373,26 +745,289 @@ public class TelaVotacao extends javax.swing.JFrame {
         labelFoto.setText("foto do candidato");
         labelFoto.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
         labelFoto.setOpaque(true);
-        jPanel3.add(labelFoto, new org.netbeans.lib.awtextra.AbsoluteConstraints(360, 410, 55, 65));
+        jPanel3.add(labelFoto, new org.netbeans.lib.awtextra.AbsoluteConstraints(350, 430, 55, 65));
 
         labelCargoFoto.setText("cargo do candidato");
-        jPanel3.add(labelCargoFoto, new org.netbeans.lib.awtextra.AbsoluteConstraints(430, 380, -1, -1));
+        jPanel3.add(labelCargoFoto, new org.netbeans.lib.awtextra.AbsoluteConstraints(430, 400, -1, -1));
 
         jLabel12.setText("Vice-presidente");
-        jPanel3.add(jLabel12, new org.netbeans.lib.awtextra.AbsoluteConstraints(430, 420, -1, -1));
+        jPanel3.add(jLabel12, new org.netbeans.lib.awtextra.AbsoluteConstraints(430, 450, -1, -1));
 
         jLabel13.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel13.setText("NOME DO VICE");
-        jPanel3.add(jLabel13, new org.netbeans.lib.awtextra.AbsoluteConstraints(430, 440, -1, -1));
+        jPanel3.add(jLabel13, new org.netbeans.lib.awtextra.AbsoluteConstraints(430, 470, -1, -1));
 
         labelFoto1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelFoto1.setText("foto do candidato");
         labelFoto1.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
         labelFoto1.setOpaque(true);
-        jPanel3.add(labelFoto1, new org.netbeans.lib.awtextra.AbsoluteConstraints(420, 230, 120, 140));
+        jPanel3.add(labelFoto1, new org.netbeans.lib.awtextra.AbsoluteConstraints(430, 270, 100, 120));
 
         labelMensagem.setText("AGUARDANDO VOTO...");
         jPanel3.add(labelMensagem, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 340, -1, -1));
+
+        jPanel30.setBackground(new java.awt.Color(0, 0, 0));
+
+        javax.swing.GroupLayout jPanel31Layout = new javax.swing.GroupLayout(jPanel31);
+        jPanel31.setLayout(jPanel31Layout);
+        jPanel31Layout.setHorizontalGroup(
+            jPanel31Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 112, Short.MAX_VALUE)
+        );
+        jPanel31Layout.setVerticalGroup(
+            jPanel31Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+        );
+
+        javax.swing.GroupLayout jPanel30Layout = new javax.swing.GroupLayout(jPanel30);
+        jPanel30.setLayout(jPanel30Layout);
+        jPanel30Layout.setHorizontalGroup(
+            jPanel30Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 145, Short.MAX_VALUE)
+            .addGroup(jPanel30Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel30Layout.createSequentialGroup()
+                    .addGap(0, 0, Short.MAX_VALUE)
+                    .addComponent(jPanel31, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
+        );
+        jPanel30Layout.setVerticalGroup(
+            jPanel30Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+            .addGroup(jPanel30Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(jPanel30Layout.createSequentialGroup()
+                    .addContainerGap()
+                    .addComponent(jPanel31, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addContainerGap()))
+        );
+
+        jPanel3.add(jPanel30, new org.netbeans.lib.awtextra.AbsoluteConstraints(150, 10, 145, 10));
+
+        jPanel32.setBackground(new java.awt.Color(0, 0, 0));
+
+        javax.swing.GroupLayout jPanel33Layout = new javax.swing.GroupLayout(jPanel33);
+        jPanel33.setLayout(jPanel33Layout);
+        jPanel33Layout.setHorizontalGroup(
+            jPanel33Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 112, Short.MAX_VALUE)
+        );
+        jPanel33Layout.setVerticalGroup(
+            jPanel33Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+        );
+
+        javax.swing.GroupLayout jPanel32Layout = new javax.swing.GroupLayout(jPanel32);
+        jPanel32.setLayout(jPanel32Layout);
+        jPanel32Layout.setHorizontalGroup(
+            jPanel32Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 145, Short.MAX_VALUE)
+            .addGroup(jPanel32Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel32Layout.createSequentialGroup()
+                    .addGap(0, 0, Short.MAX_VALUE)
+                    .addComponent(jPanel33, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
+        );
+        jPanel32Layout.setVerticalGroup(
+            jPanel32Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+            .addGroup(jPanel32Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(jPanel32Layout.createSequentialGroup()
+                    .addContainerGap()
+                    .addComponent(jPanel33, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addContainerGap()))
+        );
+
+        jPanel3.add(jPanel32, new org.netbeans.lib.awtextra.AbsoluteConstraints(300, 10, 145, 10));
+
+        jPanel34.setBackground(new java.awt.Color(0, 0, 0));
+
+        javax.swing.GroupLayout jPanel35Layout = new javax.swing.GroupLayout(jPanel35);
+        jPanel35.setLayout(jPanel35Layout);
+        jPanel35Layout.setHorizontalGroup(
+            jPanel35Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 112, Short.MAX_VALUE)
+        );
+        jPanel35Layout.setVerticalGroup(
+            jPanel35Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+        );
+
+        javax.swing.GroupLayout jPanel34Layout = new javax.swing.GroupLayout(jPanel34);
+        jPanel34.setLayout(jPanel34Layout);
+        jPanel34Layout.setHorizontalGroup(
+            jPanel34Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 145, Short.MAX_VALUE)
+            .addGroup(jPanel34Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel34Layout.createSequentialGroup()
+                    .addGap(0, 0, Short.MAX_VALUE)
+                    .addComponent(jPanel35, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
+        );
+        jPanel34Layout.setVerticalGroup(
+            jPanel34Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+            .addGroup(jPanel34Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(jPanel34Layout.createSequentialGroup()
+                    .addContainerGap()
+                    .addComponent(jPanel35, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addContainerGap()))
+        );
+
+        jPanel3.add(jPanel34, new org.netbeans.lib.awtextra.AbsoluteConstraints(450, 10, 145, 10));
+
+        fundoPretoCampoNumero1.setBackground(new java.awt.Color(0, 0, 0));
+
+        fundoBrancoCampoNumero1.setBackground(new java.awt.Color(255, 255, 255));
+
+        numero1.setFont(new java.awt.Font("Segoe UI", 1, 48)); // NOI18N
+        numero1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+
+        javax.swing.GroupLayout fundoBrancoCampoNumero1Layout = new javax.swing.GroupLayout(fundoBrancoCampoNumero1);
+        fundoBrancoCampoNumero1.setLayout(fundoBrancoCampoNumero1Layout);
+        fundoBrancoCampoNumero1Layout.setHorizontalGroup(
+            fundoBrancoCampoNumero1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 82, Short.MAX_VALUE)
+            .addGroup(fundoBrancoCampoNumero1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(fundoBrancoCampoNumero1Layout.createSequentialGroup()
+                    .addGap(0, 0, Short.MAX_VALUE)
+                    .addComponent(numero1, javax.swing.GroupLayout.PREFERRED_SIZE, 82, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addGap(0, 0, Short.MAX_VALUE)))
+        );
+        fundoBrancoCampoNumero1Layout.setVerticalGroup(
+            fundoBrancoCampoNumero1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 104, Short.MAX_VALUE)
+            .addGroup(fundoBrancoCampoNumero1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(fundoBrancoCampoNumero1Layout.createSequentialGroup()
+                    .addGap(0, 0, Short.MAX_VALUE)
+                    .addComponent(numero1, javax.swing.GroupLayout.PREFERRED_SIZE, 104, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addGap(0, 0, Short.MAX_VALUE)))
+        );
+
+        javax.swing.GroupLayout fundoPretoCampoNumero1Layout = new javax.swing.GroupLayout(fundoPretoCampoNumero1);
+        fundoPretoCampoNumero1.setLayout(fundoPretoCampoNumero1Layout);
+        fundoPretoCampoNumero1Layout.setHorizontalGroup(
+            fundoPretoCampoNumero1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, fundoPretoCampoNumero1Layout.createSequentialGroup()
+                .addGap(3, 3, 3)
+                .addComponent(fundoBrancoCampoNumero1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addGap(3, 3, 3))
+        );
+        fundoPretoCampoNumero1Layout.setVerticalGroup(
+            fundoPretoCampoNumero1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(fundoPretoCampoNumero1Layout.createSequentialGroup()
+                .addGap(3, 3, 3)
+                .addComponent(fundoBrancoCampoNumero1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addGap(3, 3, 3))
+        );
+
+        jPanel3.add(fundoPretoCampoNumero1, new org.netbeans.lib.awtextra.AbsoluteConstraints(83, 120, -1, -1));
+
+        fundoPretoCampoNumero2.setBackground(new java.awt.Color(0, 0, 0));
+
+        fundoBrancoCampoNumero2.setBackground(new java.awt.Color(255, 255, 255));
+
+        numero2.setFont(new java.awt.Font("Segoe UI", 1, 48)); // NOI18N
+        numero2.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+
+        javax.swing.GroupLayout fundoBrancoCampoNumero2Layout = new javax.swing.GroupLayout(fundoBrancoCampoNumero2);
+        fundoBrancoCampoNumero2.setLayout(fundoBrancoCampoNumero2Layout);
+        fundoBrancoCampoNumero2Layout.setHorizontalGroup(
+            fundoBrancoCampoNumero2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(numero2, javax.swing.GroupLayout.DEFAULT_SIZE, 82, Short.MAX_VALUE)
+        );
+        fundoBrancoCampoNumero2Layout.setVerticalGroup(
+            fundoBrancoCampoNumero2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(numero2, javax.swing.GroupLayout.DEFAULT_SIZE, 104, Short.MAX_VALUE)
+        );
+
+        javax.swing.GroupLayout fundoPretoCampoNumero2Layout = new javax.swing.GroupLayout(fundoPretoCampoNumero2);
+        fundoPretoCampoNumero2.setLayout(fundoPretoCampoNumero2Layout);
+        fundoPretoCampoNumero2Layout.setHorizontalGroup(
+            fundoPretoCampoNumero2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, fundoPretoCampoNumero2Layout.createSequentialGroup()
+                .addGap(3, 3, 3)
+                .addComponent(fundoBrancoCampoNumero2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addGap(3, 3, 3))
+        );
+        fundoPretoCampoNumero2Layout.setVerticalGroup(
+            fundoPretoCampoNumero2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(fundoPretoCampoNumero2Layout.createSequentialGroup()
+                .addGap(3, 3, 3)
+                .addComponent(fundoBrancoCampoNumero2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addGap(3, 3, 3))
+        );
+
+        jPanel3.add(fundoPretoCampoNumero2, new org.netbeans.lib.awtextra.AbsoluteConstraints(177, 120, -1, -1));
+
+        fundoPretoCampoNumero3.setBackground(new java.awt.Color(0, 0, 0));
+
+        fundoBrancoCampoNumero3.setBackground(new java.awt.Color(255, 255, 255));
+
+        numero3.setFont(new java.awt.Font("Segoe UI", 1, 48)); // NOI18N
+        numero3.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+
+        javax.swing.GroupLayout fundoBrancoCampoNumero3Layout = new javax.swing.GroupLayout(fundoBrancoCampoNumero3);
+        fundoBrancoCampoNumero3.setLayout(fundoBrancoCampoNumero3Layout);
+        fundoBrancoCampoNumero3Layout.setHorizontalGroup(
+            fundoBrancoCampoNumero3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(numero3, javax.swing.GroupLayout.PREFERRED_SIZE, 82, javax.swing.GroupLayout.PREFERRED_SIZE)
+        );
+        fundoBrancoCampoNumero3Layout.setVerticalGroup(
+            fundoBrancoCampoNumero3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(numero3, javax.swing.GroupLayout.PREFERRED_SIZE, 104, javax.swing.GroupLayout.PREFERRED_SIZE)
+        );
+
+        javax.swing.GroupLayout fundoPretoCampoNumero3Layout = new javax.swing.GroupLayout(fundoPretoCampoNumero3);
+        fundoPretoCampoNumero3.setLayout(fundoPretoCampoNumero3Layout);
+        fundoPretoCampoNumero3Layout.setHorizontalGroup(
+            fundoPretoCampoNumero3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, fundoPretoCampoNumero3Layout.createSequentialGroup()
+                .addGap(3, 3, 3)
+                .addComponent(fundoBrancoCampoNumero3, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addGap(3, 3, 3))
+        );
+        fundoPretoCampoNumero3Layout.setVerticalGroup(
+            fundoPretoCampoNumero3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(fundoPretoCampoNumero3Layout.createSequentialGroup()
+                .addGap(3, 3, 3)
+                .addComponent(fundoBrancoCampoNumero3, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addGap(3, 3, 3))
+        );
+
+        jPanel3.add(fundoPretoCampoNumero3, new org.netbeans.lib.awtextra.AbsoluteConstraints(271, 120, -1, -1));
+
+        fundoPretoCampoNumero4.setBackground(new java.awt.Color(0, 0, 0));
+
+        fundoBrancoCampoNumero4.setBackground(new java.awt.Color(255, 255, 255));
+
+        numero4.setFont(new java.awt.Font("Segoe UI", 1, 48)); // NOI18N
+        numero4.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+
+        javax.swing.GroupLayout fundoBrancoCampoNumero4Layout = new javax.swing.GroupLayout(fundoBrancoCampoNumero4);
+        fundoBrancoCampoNumero4.setLayout(fundoBrancoCampoNumero4Layout);
+        fundoBrancoCampoNumero4Layout.setHorizontalGroup(
+            fundoBrancoCampoNumero4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(numero4, javax.swing.GroupLayout.PREFERRED_SIZE, 82, javax.swing.GroupLayout.PREFERRED_SIZE)
+        );
+        fundoBrancoCampoNumero4Layout.setVerticalGroup(
+            fundoBrancoCampoNumero4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(numero4, javax.swing.GroupLayout.PREFERRED_SIZE, 104, javax.swing.GroupLayout.PREFERRED_SIZE)
+        );
+
+        javax.swing.GroupLayout fundoPretoCampoNumero4Layout = new javax.swing.GroupLayout(fundoPretoCampoNumero4);
+        fundoPretoCampoNumero4.setLayout(fundoPretoCampoNumero4Layout);
+        fundoPretoCampoNumero4Layout.setHorizontalGroup(
+            fundoPretoCampoNumero4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, fundoPretoCampoNumero4Layout.createSequentialGroup()
+                .addGap(3, 3, 3)
+                .addComponent(fundoBrancoCampoNumero4, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addGap(3, 3, 3))
+        );
+        fundoPretoCampoNumero4Layout.setVerticalGroup(
+            fundoPretoCampoNumero4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(fundoPretoCampoNumero4Layout.createSequentialGroup()
+                .addGap(3, 3, 3)
+                .addComponent(fundoBrancoCampoNumero4, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addGap(3, 3, 3))
+        );
+
+        jPanel3.add(fundoPretoCampoNumero4, new org.netbeans.lib.awtextra.AbsoluteConstraints(365, 120, -1, -1));
 
         javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
         jPanel2.setLayout(jPanel2Layout);
@@ -717,21 +1352,20 @@ public class TelaVotacao extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void BotaoBrancoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BotaoBrancoActionPerformed
-    
-        if (numeroDigitado.length() > 0) {
-            JOptionPane.showMessageDialog(this, "Pressione CORRIGE antes de selecionar BRANCO."
-            );
 
+            if (cargoAtual == null || aguardandoAvanco) {
+            return;
+        }
+
+        if (!numeroDigitado.isEmpty()) {
+            labelMensagem.setText("APERTE CORRIGE ANTES DE SELECIONAR BRANCO.");
             return;
         }
 
         votoBranco = true;
+        limparDadosCandidato();
 
-        Num1.setText("");
-        Num2.setText("");
-
-        JOptionPane.showMessageDialog(this, "VOTO EM BRANCO SELECIONADO.\nPressione CONFIRMA para continuar.");
-
+        labelMensagem.setText("VOTO EM BRANCO.");
     }//GEN-LAST:event_BotaoBrancoActionPerformed
 
     private void botao1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botao1ActionPerformed
@@ -739,9 +1373,9 @@ public class TelaVotacao extends javax.swing.JFrame {
         
     }//GEN-LAST:event_botao1ActionPerformed
 
-    private void jComboBox1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jComboBox1ActionPerformed
+    private void comboEstadoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_comboEstadoActionPerformed
         // TODO add your handling code here:
-    }//GEN-LAST:event_jComboBox1ActionPerformed
+    }//GEN-LAST:event_comboEstadoActionPerformed
 
     private void botao2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botao2ActionPerformed
         adicionarDigito("2");
@@ -793,45 +1427,10 @@ public class TelaVotacao extends javax.swing.JFrame {
     }//GEN-LAST:event_BotaoCorrigeActionPerformed
 
     private void BotaoConfirmaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BotaoConfirmaActionPerformed
-        if (votoBranco) {
-
-            int resposta = JOptionPane.showConfirmDialog(
-                this,
-                "Deseja confirmar seu VOTO EM BRANCO?",
-                "Confirmação de voto",
-                JOptionPane.YES_NO_OPTION
-            );
-
-            if (resposta == JOptionPane.YES_OPTION) {
-                limparVoto();
-                JOptionPane.showMessageDialog(
-                    this, "Escolha confirmada visualmente.\n" + "O registro no banco ainda não foi implementado.");
-
-            }
-
-            return;
-        }
-
-        if (numeroDigitado.isEmpty()) {
-
-            JOptionPane.showMessageDialog(this, "Digite o número do candidato ou selecione BRANCO.");
-            return;
-        }
-
-        if (numeroDigitado.length() < quantidadeDigitos) {
-
-            JOptionPane.showMessageDialog(this, "Digite todos os números do candidato.");
-
-            return;
-        }
-
-        int resposta = JOptionPane.showConfirmDialog(this, "Número digitado: " + numeroDigitado + "\nDeseja confirmar sua escolha?", "Confirmação de voto", JOptionPane.YES_NO_OPTION
-        );
-
-        if (resposta == JOptionPane.YES_OPTION) {
-            limparVoto();
-            JOptionPane.showMessageDialog(this, "Escolha confirmada visualmente.\n" + "O registro no banco ainda não foi implementado.");
-
+        
+        confirmarVotoVisual();
+        
+        { 
         }    }//GEN-LAST:event_BotaoConfirmaActionPerformed
 
     /**
@@ -861,8 +1460,6 @@ public class TelaVotacao extends javax.swing.JFrame {
     private javax.swing.JButton BotaoBranco;
     private javax.swing.JButton BotaoConfirma;
     private javax.swing.JButton BotaoCorrige;
-    private javax.swing.JLabel Num1;
-    private javax.swing.JLabel Num2;
     private javax.swing.JButton botao0;
     private javax.swing.JButton botao1;
     private javax.swing.JButton botao2;
@@ -873,8 +1470,17 @@ public class TelaVotacao extends javax.swing.JFrame {
     private javax.swing.JButton botao7;
     private javax.swing.JButton botao8;
     private javax.swing.JButton botao9;
+    private javax.swing.JLabel cargoNome;
+    private javax.swing.JComboBox<String> comboEstado;
+    private javax.swing.JPanel fundoBrancoCampoNumero1;
+    private javax.swing.JPanel fundoBrancoCampoNumero2;
+    private javax.swing.JPanel fundoBrancoCampoNumero3;
+    private javax.swing.JPanel fundoBrancoCampoNumero4;
+    private javax.swing.JPanel fundoPretoCampoNumero1;
+    private javax.swing.JPanel fundoPretoCampoNumero2;
+    private javax.swing.JPanel fundoPretoCampoNumero3;
+    private javax.swing.JPanel fundoPretoCampoNumero4;
     private javax.swing.JButton jButton3;
-    private javax.swing.JComboBox<String> jComboBox1;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel10;
     private javax.swing.JLabel jLabel11;
@@ -882,7 +1488,6 @@ public class TelaVotacao extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel13;
     private javax.swing.JLabel jLabel2;
     private javax.swing.JLabel jLabel3;
-    private javax.swing.JLabel jLabel4;
     private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel6;
     private javax.swing.JLabel jLabel7;
@@ -897,18 +1502,27 @@ public class TelaVotacao extends javax.swing.JFrame {
     private javax.swing.JPanel jPanel15;
     private javax.swing.JPanel jPanel16;
     private javax.swing.JPanel jPanel17;
-    private javax.swing.JPanel jPanel18;
+    private javax.swing.JPanel jPanel19;
     private javax.swing.JPanel jPanel2;
     private javax.swing.JPanel jPanel21;
     private javax.swing.JPanel jPanel22;
+    private javax.swing.JPanel jPanel23;
     private javax.swing.JPanel jPanel24;
+    private javax.swing.JPanel jPanel25;
+    private javax.swing.JPanel jPanel26;
     private javax.swing.JPanel jPanel27;
     private javax.swing.JPanel jPanel28;
+    private javax.swing.JPanel jPanel29;
     private javax.swing.JPanel jPanel3;
+    private javax.swing.JPanel jPanel30;
+    private javax.swing.JPanel jPanel31;
+    private javax.swing.JPanel jPanel32;
+    private javax.swing.JPanel jPanel33;
+    private javax.swing.JPanel jPanel34;
+    private javax.swing.JPanel jPanel35;
     private javax.swing.JPanel jPanel4;
     private javax.swing.JPanel jPanel5;
     private javax.swing.JPanel jPanel6;
-    private javax.swing.JPanel jPanel7;
     private javax.swing.JPanel jPanel8;
     private javax.swing.JPanel jPanel9;
     private javax.swing.JLabel labelCargoFoto;
@@ -917,7 +1531,9 @@ public class TelaVotacao extends javax.swing.JFrame {
     private javax.swing.JLabel labelMensagem;
     private javax.swing.JLabel labelNomeCandidato1;
     private javax.swing.JLabel labelPartido;
-    private javax.swing.JPanel painel1;
-    private javax.swing.JPanel painel2;
+    private javax.swing.JLabel numero1;
+    private javax.swing.JLabel numero2;
+    private javax.swing.JLabel numero3;
+    private javax.swing.JLabel numero4;
     // End of variables declaration//GEN-END:variables
 }

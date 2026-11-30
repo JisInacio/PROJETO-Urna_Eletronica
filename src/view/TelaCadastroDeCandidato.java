@@ -2,60 +2,89 @@ package view;
 
 import javax.swing.JOptionPane;
 
-public class CadastroDeCandidato extends javax.swing.JFrame {
+public class TelaCadastroDeCandidato extends javax.swing.JFrame {
 
-    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(CadastroDeCandidato.class.getName());
+    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(TelaCadastroDeCandidato.class.getName());
 
     private String caminhoFotoCandidato;
     private String caminhoFotoVice;
     private java.util.ArrayList<model.Cargo> listaCargos = new java.util.ArrayList<>();
     private java.util.ArrayList<model.Partido> listaPartidos = new java.util.ArrayList<>();
-    private static final String PASTA_IMAGENS = "G:\\Meu Drive\\PROJETO-URNA-ELETRONICA\\Imagens";
+    
+    // Caminho da pasta de imagens configurado no computador.
+    private static final String PASTA_IMAGENS = System.getProperty(
+            "urna.pasta.imagens",
+            System.getProperty("user.home") + java.io.File.separator
+            + "PROJETO-URNA-ELETRONICA"
+            + java.io.File.separator + "Imagens"
+    );
+    
+    private TelaSistema telaSistema;
 
-    public CadastroDeCandidato() {
+    public TelaCadastroDeCandidato(TelaSistema telaSistema) {
         initComponents();
+
+        this.telaSistema = telaSistema;
+
         carregarCargos();
         carregarPartidos();
+
         configurarPlaceholder(campoNome, "Nome do candidato");
         configurarPlaceholder(campoVice, "Nome do vice");
-        permitirApenasNumeros(campoNumero);
-        
 
+        permitirApenasNumeros(campoNumero);
+
+        // Configura a aparência do combo de cargos.
         comboCargos.setUI(new javax.swing.plaf.basic.BasicComboBoxUI() {
             @Override
             protected javax.swing.JButton createArrowButton() {
                 javax.swing.JButton botao = new javax.swing.plaf.basic.BasicArrowButton(
                         javax.swing.SwingConstants.SOUTH,
-                        java.awt.Color.WHITE, // Fundo do botão
-                        java.awt.Color.WHITE, // Sombra interna
-                        java.awt.Color.DARK_GRAY, // Cor da setinha
-                        java.awt.Color.WHITE // Brilho
+                        java.awt.Color.WHITE,
+                        java.awt.Color.WHITE,
+                        java.awt.Color.DARK_GRAY,
+                        java.awt.Color.WHITE
                 );
 
-                botao.setBorder(javax.swing.BorderFactory.createMatteBorder(0, 1, 0, 0, java.awt.Color.LIGHT_GRAY));
+                botao.setBorder(javax.swing.BorderFactory.createMatteBorder(
+                        0, 1, 0, 0, java.awt.Color.LIGHT_GRAY
+                ));
+
                 return botao;
             }
 
             @Override
             protected javax.swing.plaf.basic.ComboPopup createPopup() {
-                javax.swing.plaf.basic.BasicComboPopup popup = new javax.swing.plaf.basic.BasicComboPopup(comboBox);
+                javax.swing.plaf.basic.BasicComboPopup popup
+                        = new javax.swing.plaf.basic.BasicComboPopup(comboBox);
+
                 popup.getList().setBackground(java.awt.Color.WHITE);
                 popup.getList().setForeground(java.awt.Color.BLACK);
                 popup.getList().setSelectionBackground(new java.awt.Color(230, 230, 230));
                 popup.getList().setSelectionForeground(java.awt.Color.BLACK);
                 popup.setBorder(javax.swing.BorderFactory.createLineBorder(java.awt.Color.GRAY));
+
                 return popup;
             }
 
             @Override
-            public void paintCurrentValueBackground(java.awt.Graphics g, java.awt.Rectangle bounds, boolean hasFocus) {
+            public void paintCurrentValueBackground(
+                    java.awt.Graphics g,
+                    java.awt.Rectangle bounds,
+                    boolean hasFocus
+            ) {
                 g.setColor(java.awt.Color.WHITE);
                 g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
             }
 
             @Override
-            public void paintCurrentValue(java.awt.Graphics g, java.awt.Rectangle bounds, boolean hasFocus) {
+            public void paintCurrentValue(
+                    java.awt.Graphics g,
+                    java.awt.Rectangle bounds,
+                    boolean hasFocus
+            ) {
                 javax.swing.ListCellRenderer renderer = comboBox.getRenderer();
+
                 java.awt.Component c = renderer.getListCellRendererComponent(
                         listBox, comboBox.getSelectedItem(), -1, false, false
                 );
@@ -63,7 +92,13 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
                 c.setFont(comboBox.getFont());
                 c.setForeground(java.awt.Color.BLACK);
                 c.setBackground(java.awt.Color.WHITE);
-                currentValuePane.paintComponent(g, c, comboBox, bounds.x, bounds.y, bounds.width, bounds.height, c instanceof javax.swing.JPanel);
+
+                currentValuePane.paintComponent(
+                        g, c, comboBox,
+                        bounds.x, bounds.y,
+                        bounds.width, bounds.height,
+                        c instanceof javax.swing.JPanel
+                );
             }
         });
 
@@ -80,10 +115,12 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
 
         mostrarVice(false);
 
-        // Clique nas fotos para selecionar a imagem
-        configurarSelecaoFoto(labelFotoVice); // foto do vice
-        configurarSelecaoFoto(labelFotoCandidato); // foto do candidato
+        configurarSelecaoFoto(labelFotoVice);
+        configurarSelecaoFoto(labelFotoCandidato);
+    }
 
+    private TelaCadastroDeCandidato() {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
     }
 
     //Metódo para limpar os campos
@@ -117,9 +154,9 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
         mostrarVice(false);
     }
 
+   
+    
     private void atualizarCampoVice() {
-
-        model.Cargo cargo = buscarCargoSelecionado();
 
         // Limpa a escolha e os dados do vice ao trocar de cargo.
         buttonGroup1.clearSelection();
@@ -132,16 +169,9 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
         labelFotoVice.setText("Selecionar Foto");
 
         mostrarVice(false);
-
-        if (cargo == null) {
-            return;
-        }
-
-        boolean permiteVice = cargo.getNome().equalsIgnoreCase("Presidente")
-                || cargo.getNome().equalsIgnoreCase("Governador");
-
-        
     }
+
+
     
     
     private void atualizarVisibilidadeVice() {
@@ -724,10 +754,23 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
     }//GEN-LAST:event_campoViceActionPerformed
 
     private void botaoCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoCancelarActionPerformed
-        int resp = javax.swing.JOptionPane.showConfirmDialog(this, "Deseja cancelar o cadastro?", "Cancelar", javax.swing.JOptionPane.YES_NO_OPTION);
-        if (resp == javax.swing.JOptionPane.YES_OPTION) {
+
+        int resposta = JOptionPane.showConfirmDialog(
+                this,
+                "Deseja realmente cancelar o cadastro e voltar ao menu principal?",
+                "Cancelar cadastro",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+
+        if (resposta == JOptionPane.YES_OPTION) {
+
+            // Fecha o cadastro e retorna à tela do sistema.
+            telaSistema.setVisible(true);
+
             dispose();
         }
+
     }//GEN-LAST:event_botaoCancelarActionPerformed
 
     private void botaoCadastrarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoCadastrarActionPerformed
@@ -841,22 +884,21 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
         campoVice.setEnabled(mostrar);
     }
 
+    
     private String salvarFotoNoDrive(java.io.File arquivo, boolean ehVice) throws java.io.IOException {
 
         String pasta = ehVice ? "Vices" : "Candidatos";
 
         java.io.File destino = new java.io.File(PASTA_IMAGENS, pasta);
 
-        // Verifica se a pasta existe e, caso necessário, tenta criá-la.
-        if (!destino.exists()) {
-            if (!destino.mkdirs()) {
-                throw new java.io.IOException(
-                        "Não foi possível criar a pasta: " + destino.getAbsolutePath()
-                );
-            }
+        // Cria a pasta caso ela ainda não exista.
+        if (!destino.exists() && !destino.mkdirs()) {
+            throw new java.io.IOException(
+                    "Não foi possível criar a pasta: " + destino.getAbsolutePath()
+            );
         }
 
-        // Verifica se o caminho realmente corresponde a uma pasta acessível.
+        // Verifica se a pasta está disponível para armazenamento.
         if (!destino.isDirectory() || !destino.canWrite()) {
             throw new java.io.IOException(
                     "A pasta do Google Drive está indisponível ou sem permissão de escrita."
@@ -868,18 +910,29 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
             return arquivo.getAbsolutePath();
         }
 
-        java.io.File arquivoDestino = new java.io.File(
-                destino, arquivo.getName()
-        );
+        // Gera um nome exclusivo para evitar sobrescrever outras fotografias.
+        String extensao = "";
+
+        int indicePonto = arquivo.getName().lastIndexOf(".");
+
+        if (indicePonto >= 0) {
+            extensao = arquivo.getName().substring(indicePonto);
+        }
+
+        String nomeArquivo = (ehVice ? "vice_" : "candidato_")
+                + java.util.UUID.randomUUID()
+                + extensao;
+
+        java.io.File arquivoDestino = new java.io.File(destino, nomeArquivo);
 
         java.nio.file.Files.copy(
                 arquivo.toPath(),
-                arquivoDestino.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                arquivoDestino.toPath()
         );
 
         return arquivoDestino.getAbsolutePath();
     }
+
 
     private void configurarSelecaoFoto(javax.swing.JLabel label) {
         label.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
@@ -893,6 +946,7 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
         });
     }
 
+    
     // Abre o seletor de arquivos e exibe a imagem escolhida no label
     private void selecionarFoto(javax.swing.JLabel label) {
 
@@ -905,54 +959,67 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
                 "jpg", "jpeg", "png", "gif"
         ));
 
-        if (chooser.showOpenDialog(this) == javax.swing.JFileChooser.APPROVE_OPTION) {
+        if (chooser.showOpenDialog(this) != javax.swing.JFileChooser.APPROVE_OPTION) {
+            return;
+        }
 
-            java.io.File arquivo = chooser.getSelectedFile();
+        java.io.File arquivo = chooser.getSelectedFile();
 
-            try {
-                // Carrega a imagem original.
-                java.awt.image.BufferedImage imagemOriginal = javax.imageio.ImageIO.read(arquivo);
+        try {
+            // Verifica se o arquivo selecionado é uma imagem válida.
+            java.awt.image.BufferedImage imagemOriginal = javax.imageio.ImageIO.read(arquivo);
 
-                if (imagemOriginal == null) {
-                    throw new java.io.IOException("O arquivo selecionado não é uma imagem válida.");
-                }
-
-                // Salva a imagem no Google Drive antes de exibi-la.
-                String caminhoSalvo = salvarFotoNoDrive(
-                        arquivo, label == labelFotoVice
+            if (imagemOriginal == null) {
+                throw new java.io.IOException(
+                        "O arquivo selecionado não é uma imagem válida."
                 );
-
-                // Calcula a proporção para evitar distorções.
-                int largura = label.getWidth() - 4;
-                int altura = label.getHeight() - 4;
-
-                double proporcao = Math.min(
-                        (double) largura / imagemOriginal.getWidth(),
-                        (double) altura / imagemOriginal.getHeight()
-                );
-
-                int novaLargura = (int) (imagemOriginal.getWidth() * proporcao);
-                int novaAltura = (int) (imagemOriginal.getHeight() * proporcao);
-
-                java.awt.Image imagemRedimensionada = imagemOriginal.getScaledInstance(
-                        novaLargura, novaAltura, java.awt.Image.SCALE_SMOOTH
-                );
-
-                // Atualiza a imagem exibida e seu caminho.
-                label.setIcon(new javax.swing.ImageIcon(imagemRedimensionada));
-                label.setText("");
-
-                if (label == labelFotoCandidato) {
-                    caminhoFotoCandidato = caminhoSalvo;
-                } else if (label == labelFotoVice) {
-                    caminhoFotoVice = caminhoSalvo;
-                }
-
-            } catch (java.io.IOException e) {
-                javax.swing.JOptionPane.showMessageDialog(this, "Não foi possível selecionar a fotografia:\n" + e.getMessage(), "Erro ao selecionar foto", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
+
+            // Salva a fotografia na pasta correspondente.
+            String caminhoSalvo = salvarFotoNoDrive(
+                    arquivo, label == labelFotoVice
+            );
+
+            // Calcula o tamanho da imagem sem alterar sua proporção.
+            int largura = label.getWidth() - 4;
+            int altura = label.getHeight() - 4;
+
+            double proporcao = Math.min(
+                    (double) largura / imagemOriginal.getWidth(),
+                    (double) altura / imagemOriginal.getHeight()
+            );
+
+            int novaLargura = Math.max(1, (int) (imagemOriginal.getWidth() * proporcao));
+            int novaAltura = Math.max(1, (int) (imagemOriginal.getHeight() * proporcao));
+
+            java.awt.Image imagemRedimensionada = imagemOriginal.getScaledInstance(
+                    novaLargura,
+                    novaAltura,
+                    java.awt.Image.SCALE_SMOOTH
+            );
+
+            // Atualiza a fotografia exibida na tela.
+            label.setIcon(new javax.swing.ImageIcon(imagemRedimensionada));
+            label.setText("");
+
+            // Armazena o caminho da fotografia selecionada.
+            if (label == labelFotoCandidato) {
+                caminhoFotoCandidato = caminhoSalvo;
+            } else if (label == labelFotoVice) {
+                caminhoFotoVice = caminhoSalvo;
+            }
+
+        } catch (java.io.IOException e) {
+
+            javax.swing.JOptionPane.showMessageDialog(
+                    this,
+                    "Não foi possível selecionar a fotografia:\n" + e.getMessage(),
+                    "Erro ao selecionar foto",
+                    javax.swing.JOptionPane.ERROR_MESSAGE
+            );
         }
     }
+
 
     public static void main(String args[]) {
         /* Set the Nimbus look and feel */
@@ -973,7 +1040,7 @@ public class CadastroDeCandidato extends javax.swing.JFrame {
         //</editor-fold>
 
         /* Create and display the form */
-        java.awt.EventQueue.invokeLater(() -> new CadastroDeCandidato().setVisible(true));
+        java.awt.EventQueue.invokeLater(() -> new TelaCadastroDeCandidato().setVisible(true));
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
