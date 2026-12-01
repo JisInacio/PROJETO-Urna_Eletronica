@@ -554,6 +554,9 @@
                       </Properties>
                     </Component>
                     <Component class="javax.swing.JTextField" name="campoLogin">
+                      <Events>
+                        <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="campoLoginActionPerformed"/>
+                      </Events>
                     </Component>
                     <Component class="javax.swing.JButton" name="botaoContinuar">
                       <Properties>

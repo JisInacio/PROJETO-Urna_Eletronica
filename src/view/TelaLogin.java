@@ -431,6 +431,8 @@ public class TelaLogin extends javax.swing.JFrame {
         jLabel4.setFont(new java.awt.Font("Segoe UI", 0, 24)); // NOI18N
         jLabel4.setText("Login:");
 
+        campoLogin.addActionListener(this::campoLoginActionPerformed);
+
         botaoContinuar.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         botaoContinuar.setText("Continuar");
         botaoContinuar.addActionListener(this::botaoContinuarActionPerformed);
@@ -550,6 +552,10 @@ public class TelaLogin extends javax.swing.JFrame {
         realizarLogin();
         
     }//GEN-LAST:event_campoSenhaActionPerformed
+
+    private void campoLoginActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_campoLoginActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_campoLoginActionPerformed
 
     /**
      * @param args the command line arguments
