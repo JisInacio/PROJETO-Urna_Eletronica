@@ -317,15 +317,7 @@ public class TelaGerenciar extends javax.swing.JFrame {
 
     private void botaoCadastrarCandidatosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoCadastrarCandidatosActionPerformed
 
-        if (telaSistema == null) {
-            JOptionPane.showMessageDialog(this,
-                    "Não foi possível retornar ao sistema principal.",
-                    "Aviso",
-                    JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        TelaCadastroDeCandidato tela = new TelaCadastroDeCandidato(telaSistema);
+        TelaCadastroDeCandidato tela = new TelaCadastroDeCandidato(this);
 
         tela.setLocationRelativeTo(null);
         tela.setVisible(true);
@@ -348,36 +340,20 @@ public class TelaGerenciar extends javax.swing.JFrame {
     }//GEN-LAST:event_jButton3ActionPerformed
 
     private void botaoEditarCandidatoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoEditarCandidatoActionPerformed
-        JOptionPane.showMessageDialog(this,
-                "A tela de edição de candidatos será implementada na próxima etapa.",
-                "Editar candidato",
-                JOptionPane.INFORMATION_MESSAGE);
+        new TelaVerCandidatos(this, "EDITAR").setVisible(true);
+        this.dispose();
 
 
     }//GEN-LAST:event_botaoEditarCandidatoActionPerformed
 
     private void botaoExcluirCandidatosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoExcluirCandidatosActionPerformed
-        JOptionPane.showMessageDialog(this,
-                "A tela de exclusão de candidatos será implementada na próxima etapa.",
-                "Excluir candidato",
-                JOptionPane.INFORMATION_MESSAGE);
+        new TelaVerCandidatos(this, "EXCLUIR").setVisible(true);
+        this.dispose();
 
     }//GEN-LAST:event_botaoExcluirCandidatosActionPerformed
 
     private void botaoVisualizarCandidatosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoVisualizarCandidatosActionPerformed
-        if (telaSistema == null) {
-            JOptionPane.showMessageDialog(this,
-                    "Não foi possível abrir a visualização de candidatos.",
-                    "Aviso",
-                    JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        TelaVerCandidatos tela = new TelaVerCandidatos(telaSistema);
-
-        tela.setLocationRelativeTo(null);
-        tela.setVisible(true);
-
+        new TelaVerCandidatos(this, "VISUALIZAR").setVisible(true);
         this.dispose();
 
     }//GEN-LAST:event_botaoVisualizarCandidatosActionPerformed

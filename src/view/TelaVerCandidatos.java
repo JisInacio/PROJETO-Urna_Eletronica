@@ -9,6 +9,7 @@ import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.JLabel;
 import javax.swing.table.DefaultTableCellRenderer;
+import model.Candidato;
 
 public class TelaVerCandidatos extends javax.swing.JFrame {
     
@@ -16,8 +17,12 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
     
     private TelaSistema telaSistema;
     private final CandidatoDAO candidatoDAO = new CandidatoDAO();
+    private TelaGerenciar telaGerenciar;
+    private String operacao = "VISUALIZAR";
     private boolean carregandoFiltros = false;
     private JLabel labelQuantidade;
+    
+    
 
         public TelaVerCandidatos() {
         this(null);
@@ -27,6 +32,18 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
         initComponents();
 
         this.telaSistema = telaSistema;
+
+        configurarTela();
+        carregarFiltros();
+        atualizarTabela();
+    }
+    
+    public TelaVerCandidatos(TelaGerenciar telaGerenciar, String operacao) {
+
+        initComponents();
+
+        this.telaGerenciar = telaGerenciar;
+        this.operacao = operacao;
 
         configurarTela();
         carregarFiltros();
@@ -77,6 +94,37 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
 
         // Placeholder.
         configurarPlaceholderPesquisa();
+        
+        jTable1.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                if (evt.getClickCount() == 2) {
+                    selecionarCandidato();
+                }
+            }
+        });
+    }
+    
+    private void editarCandidato(int idCandidato) {
+
+        try {
+            Candidato candidato = candidatoDAO.buscarPorId(idCandidato);
+
+            if (candidato == null) {
+                JOptionPane.showMessageDialog(this,
+                        "Candidato não encontrado.");
+                return;
+            }
+
+            // Abre o cadastro preenchido com os dados do candidato.
+            new TelaCadastroDeCandidato(telaGerenciar, candidato).setVisible(true);
+
+            this.dispose();
+
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this,
+                    "Erro ao buscar candidato: " + e.getMessage());
+        }
     }
 
     
@@ -90,7 +138,8 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
                     "Nome do candidato",
                     "Número",
                     "Partido",
-                    "Cargo"
+                    "Cargo",
+                    "ID"
                 }
         ) {
             @Override
@@ -178,6 +227,12 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
         jTable1.getColumnModel().getColumn(2).setPreferredWidth(430);
         jTable1.getColumnModel().getColumn(3).setPreferredWidth(200);
 
+        
+        // Oculta a coluna do ID, mas mantém o dado na tabela.
+        jTable1.getColumnModel().getColumn(4).setMinWidth(0);
+        jTable1.getColumnModel().getColumn(4).setMaxWidth(0);
+        jTable1.getColumnModel().getColumn(4).setPreferredWidth(0);
+        
         // Área de rolagem.
         jScrollPane2.setBorder(
                 javax.swing.BorderFactory.createLineBorder(
@@ -185,6 +240,77 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
     }
 
     
+    
+    // Retorna o ID do candidato selecionado na tabela.
+    private int obterIdSelecionado() {
+
+        int linha = jTable1.getSelectedRow();
+
+        if (linha == -1) {
+            return -1;
+        }
+
+        return (int) jTable1.getValueAt(linha, 4);
+    }
+    
+    private void selecionarCandidato() {
+
+        int idCandidato = obterIdSelecionado();
+
+        if (idCandidato == -1) {
+            JOptionPane.showMessageDialog(this,
+                    "Selecione um candidato primeiro.");
+            return;
+        }
+
+        if (operacao.equals("VISUALIZAR")) {
+            JOptionPane.showMessageDialog(this,
+                    "Candidato selecionado: " + idCandidato);
+        } else if (operacao.equals("EDITAR")) {
+            editarCandidato(idCandidato);
+        } else if (operacao.equals("EXCLUIR")) {
+            excluirCandidato(idCandidato);
+        }
+    }
+    
+    private void excluirCandidato(int idCandidato) {
+
+        int resposta = JOptionPane.showConfirmDialog(
+                this,
+                "Tem certeza de que deseja excluir este candidato?\n"
+                + "Ele deixará de aparecer na lista, mas seus votos serão preservados.",
+                "Confirmar exclusão",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+
+        if (resposta != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        try {
+
+            candidatoDAO.desativar(idCandidato);
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Candidato excluído com sucesso!",
+                    "Exclusão concluída",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+
+            atualizarTabela();
+
+        } catch (SQLException e) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Erro ao excluir candidato: " + e.getMessage(),
+                    "Erro",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
     
     // Carrega os cargos e partidos existentes no banco.
     private void carregarFiltros() {
@@ -374,6 +500,7 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
         jPanel1.add(comboCargo, new org.netbeans.lib.awtextra.AbsoluteConstraints(30, 160, 550, 40));
 
         botaoVoltar.setBackground(new java.awt.Color(255, 51, 51));
+        botaoVoltar.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         botaoVoltar.setText("Voltar");
         botaoVoltar.addActionListener(this::botaoVoltarActionPerformed);
         jPanel1.add(botaoVoltar, new org.netbeans.lib.awtextra.AbsoluteConstraints(1030, 640, 100, 30));
@@ -412,7 +539,10 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
 
     private void botaoVoltarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoVoltarActionPerformed
 
-        if (telaSistema != null) {
+        if (telaGerenciar != null) {
+            telaGerenciar.setVisible(true);
+            telaGerenciar.setLocationRelativeTo(null);
+        } else if (telaSistema != null) {
             telaSistema.setVisible(true);
             telaSistema.setLocationRelativeTo(null);
         }

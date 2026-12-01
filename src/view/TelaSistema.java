@@ -9,7 +9,7 @@ public class TelaSistema extends javax.swing.JFrame {
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(TelaSistema.class.getName());
 
     // Consulta o banco de dados e atualiza os indicadores da tela.
-    private void atualizarIndicadores() {
+    public void atualizarIndicadores() {
 
         try {
             CandidatoDAO candidatoDAO = new CandidatoDAO();
@@ -49,7 +49,8 @@ public class TelaSistema extends javax.swing.JFrame {
             botaoVerCandidatos,
             botaoGerarRelatorio,
             botaoSair,
-            botaoIrVotacao
+            botaoIrVotacao,
+            botaoGerenciar
         };
 
         for (javax.swing.JButton botao : botoes) {
@@ -805,13 +806,12 @@ public class TelaSistema extends javax.swing.JFrame {
 
     private void botaoIrVotacaoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoIrVotacaoActionPerformed
 
-        // Abre a tela de votação.
-        TelaVotacao tela = new TelaVotacao();
+        TelaVotacao tela = new TelaVotacao(this);
 
         tela.setLocationRelativeTo(null);
         tela.setVisible(true);
 
-        this.dispose();
+        this.setVisible(false);
 
 
 

@@ -10,6 +10,8 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
     private String caminhoFotoVice;
     private java.util.ArrayList<model.Cargo> listaCargos = new java.util.ArrayList<>();
     private java.util.ArrayList<model.Partido> listaPartidos = new java.util.ArrayList<>();
+    private TelaGerenciar telaGerenciar;
+    private model.Candidato candidatoEdicao;
     
     // Caminho da pasta de imagens configurado no computador.
     private static final String PASTA_IMAGENS = System.getProperty(
@@ -101,6 +103,8 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
                 );
             }
         });
+        
+        
 
         comboCargos.setBorder(javax.swing.BorderFactory.createLineBorder(java.awt.Color.GRAY));
         comboCargos.setBackground(java.awt.Color.WHITE);
@@ -118,9 +122,122 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
         configurarSelecaoFoto(labelFotoVice);
         configurarSelecaoFoto(labelFotoCandidato);
     }
+    
+    public TelaCadastroDeCandidato(TelaGerenciar telaGerenciar) {
+
+        this((TelaSistema) null);
+
+        this.telaGerenciar = telaGerenciar;
+    }
 
     private TelaCadastroDeCandidato() {
         throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+    
+    public TelaCadastroDeCandidato(TelaGerenciar telaGerenciar, model.Candidato candidato) {
+
+        this((TelaSistema) null);
+
+        this.telaGerenciar = telaGerenciar;
+        this.candidatoEdicao = candidato;
+
+        preencherCamposEdicao(candidato);
+    }
+    
+    private void preencherCamposEdicao(model.Candidato candidato) {
+
+        campoNome.setText(candidato.getNome());
+        campoNome.setForeground(java.awt.Color.BLACK);
+
+        campoCPF.setText(candidato.getCpf());
+        campoNumero.setText(candidato.getNumero());
+
+        // Seleciona o cargo.
+        for (model.Cargo cargo : listaCargos) {
+            if (cargo.getId_cargo() == candidato.getId_cargo()) {
+                comboCargos.setSelectedItem(cargo.getNome());
+                break;
+            }
+        }
+
+        // Seleciona o partido.
+        for (int i = 0; i < listaPartidos.size(); i++) {
+            if (listaPartidos.get(i).getId_partido() == candidato.getId_partido()) {
+                comboPartidos.setSelectedIndex(i);
+                break;
+            }
+        }
+
+        // Carrega a fotografia do candidato.
+        caminhoFotoCandidato = candidato.getCaminho_foto();
+        
+        // Preenche os dados do vice, caso existam.
+        if (candidato.getVice() != null) {
+
+            jRadioButton2.setSelected(true);
+
+            campoVice.setText(candidato.getVice().getNome());
+            campoVice.setForeground(java.awt.Color.BLACK);
+
+            caminhoFotoVice = candidato.getVice().getCaminho_foto();
+
+            atualizarVisibilidadeVice();
+
+        } else {
+
+            jRadioButton3.setSelected(true);
+            atualizarVisibilidadeVice();
+        }
+
+        // Carrega as fotografias depois que os campos foram preenchidos.
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            exibirFoto(caminhoFotoCandidato, labelFotoCandidato);
+
+            if (caminhoFotoVice != null) {
+                exibirFoto(caminhoFotoVice, labelFotoVice);
+            }
+        });
+    }
+    
+    
+    private void exibirFoto(String caminho, javax.swing.JLabel label) {
+
+        if (caminho == null || caminho.isEmpty()) {
+            return;
+        }
+
+        try {
+            java.awt.image.BufferedImage imagem
+                    = javax.imageio.ImageIO.read(new java.io.File(caminho));
+
+            if (imagem == null) {
+                return;
+            }
+
+            int largura = label.getWidth() - 4;
+            int altura = label.getHeight() - 4;
+
+            double proporcao = Math.min(
+                    (double) largura / imagem.getWidth(),
+                    (double) altura / imagem.getHeight()
+            );
+
+            int novaLargura = Math.max(1, (int) (imagem.getWidth() * proporcao));
+            int novaAltura = Math.max(1, (int) (imagem.getHeight() * proporcao));
+
+            java.awt.Image redimensionada = imagem.getScaledInstance(
+                    novaLargura,
+                    novaAltura,
+                    java.awt.Image.SCALE_SMOOTH
+            );
+
+            label.setIcon(new javax.swing.ImageIcon(redimensionada));
+            label.setText("");
+
+        } catch (java.io.IOException e) {
+            JOptionPane.showMessageDialog(this,
+                    "Não foi possível carregar a fotografia: " + e.getMessage());
+        }
     }
 
     //Metódo para limpar os campos
@@ -457,14 +574,20 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
         // Verifica se o CPF ou o número já estão cadastrados.
         dao.CandidatoDAO candidatoDAO = new dao.CandidatoDAO();
 
+        int idCargo = cargo != null ? cargo.getId_cargo() : -1;
+
+        int idAtual = candidatoEdicao != null
+                ? candidatoEdicao.getId_candidato()
+                : 0;
+
         if (!cpf.isEmpty() && validarCPF(cpf)) {
-            if (candidatoDAO.cpfJaCadastrado(cpf)) {
+            if (candidatoDAO.cpfJaCadastrado(cpf, idAtual)) {
                 erros.add("Já existe um candidato cadastrado com esse CPF.");
             }
         }
 
-        if (!numero.isEmpty() && !numero.equals("00")) {
-            if (candidatoDAO.numeroJaCadastrado(numero)) {
+        if (!numero.isEmpty() && idCargo != -1) {
+            if (candidatoDAO.numeroJaCadastrado(numero, idCargo, idAtual)) {
                 erros.add("Já existe um candidato cadastrado com esse número.");
             }
         }
@@ -755,42 +878,58 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
 
     private void botaoCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoCancelarActionPerformed
 
+
         int resposta = JOptionPane.showConfirmDialog(
                 this,
-                "Deseja realmente cancelar o cadastro e voltar ao menu principal?",
-                "Cancelar cadastro",
+                "Deseja realmente cancelar e voltar?",
+                "Cancelar operação",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE
         );
 
         if (resposta == JOptionPane.YES_OPTION) {
 
-            // Fecha o cadastro e retorna à tela do sistema.
-            telaSistema.setVisible(true);
+            if (telaGerenciar != null) {
+
+                // Se estiver editando, volta para a lista.
+                if (candidatoEdicao != null) {
+                    new TelaVerCandidatos(telaGerenciar, "EDITAR").setVisible(true);
+                } // Se for um cadastro novo, volta ao gerenciamento.
+                else {
+                    telaGerenciar.setVisible(true);
+                }
+
+            } else if (telaSistema != null) {
+                telaSistema.setVisible(true);
+            }
 
             dispose();
         }
+    
 
     }//GEN-LAST:event_botaoCancelarActionPerformed
 
     private void botaoCadastrarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoCadastrarActionPerformed
 
+       
         try {
 
-            // Valida todos os campos e reúne os problemas encontrados.
             java.util.ArrayList<String> erros = validarCampos();
 
             if (!erros.isEmpty()) {
-                String mensagem = "Não foi possível cadastrar o candidato.\n\n"
-                        + "Corrija os seguintes problemas:\n";
+
+                StringBuilder mensagem = new StringBuilder(
+                        "Não foi possível cadastrar o candidato.\n\n"
+                        + "Corrija os seguintes problemas:\n"
+                );
 
                 for (String erro : erros) {
-                    mensagem += "\n• " + erro;
+                    mensagem.append("\n• ").append(erro);
                 }
 
                 JOptionPane.showMessageDialog(
                         this,
-                        mensagem,
+                        mensagem.toString(),
                         "Erros no cadastro",
                         JOptionPane.WARNING_MESSAGE
                 );
@@ -798,28 +937,31 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
                 return;
             }
 
-            int indicePartido = comboPartidos.getSelectedIndex();
-            model.Partido partido = listaPartidos.get(indicePartido);
+            model.Partido partido
+                    = listaPartidos.get(comboPartidos.getSelectedIndex());
 
             model.Cargo cargo = buscarCargoSelecionado();
 
-            // Cria o objeto Vice quando o candidato possui um.
             model.Vice vice = null;
 
             if (jRadioButton2.isSelected()) {
-                vice = new model.Vice(campoVice.getText().trim(), caminhoFotoVice);
+                vice = new model.Vice(
+                        campoVice.getText().trim(),
+                        caminhoFotoVice
+                );
             }
 
             dao.CandidatoDAO candidatoDAO = new dao.CandidatoDAO();
 
-            String cpf = campoCPF.getText().trim();
-            String numero = campoNumero.getText().trim();
+            int idCandidato = candidatoEdicao != null
+                    ? candidatoEdicao.getId_candidato()
+                    : 0;
 
             model.Candidato candidato = new model.Candidato(
-                    candidatoDAO.proximoId(),
-                    numero,
+                    idCandidato,
+                    campoNumero.getText().trim(),
                     campoNome.getText().trim(),
-                    cpf,
+                    campoCPF.getText().trim(),
                     partido.getId_partido(),
                     cargo.getId_cargo(),
                     caminhoFotoCandidato,
@@ -827,44 +969,69 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
                     true
             );
 
-            String mensagem = "Confira os dados do candidato:\n\n"
-                    + "Nome: " + candidato.getNome() + "\n"
-                    + "CPF: " + cpf + "\n"
-                    + "Cargo: " + cargo.getNome() + "\n"
-                    + "Partido: " + partido.getSigla() + " - " + partido.getNome_partido() + "\n"
-                    + "Número: " + numero;
-
-            if (vice != null) {
-                mensagem += "\nVice: " + vice.getNome();
-            }
-
-            mensagem += "\n\nDeseja confirmar o cadastro?";
+            boolean editando = candidatoEdicao != null;
 
             int resposta = JOptionPane.showConfirmDialog(
                     this,
-                    mensagem,
-                    "Confirmar cadastro",
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.QUESTION_MESSAGE
+                    "Nome: " + candidato.getNome()
+                    + "\nCPF: " + candidato.getCpf()
+                    + "\nCargo: " + cargo.getNome()
+                    + "\nPartido: " + partido.getSigla()
+                    + "\nNúmero: " + candidato.getNumero()
+                    + (vice != null ? "\nVice: " + vice.getNome() : "")
+                    + (editando
+                            ? "\n\nDeseja confirmar as alterações?"
+                            : "\n\nDeseja confirmar o cadastro?"),
+                    "Confirmar operação",
+                    JOptionPane.YES_NO_OPTION
             );
 
             if (resposta != JOptionPane.YES_OPTION) {
                 return;
             }
 
-            // Persiste os dados do candidato no banco de dados.
-            candidatoDAO.cadastrar(candidato);
+            if (editando) {
 
-            JOptionPane.showMessageDialog(this, "Candidato cadastrado com sucesso!");
+                candidatoDAO.atualizar(candidato);
 
-            limparCampos();
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Candidato atualizado com sucesso!"
+                );
 
-        } catch (java.sql.SQLException e) {
+                new TelaVerCandidatos(
+                        telaGerenciar,
+                        "EDITAR"
+                ).setVisible(true);
+
+                dispose();
+
+            } else {
+
+                candidatoDAO.cadastrar(candidato);
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Candidato cadastrado com sucesso!"
+                );
+
+                limparCampos();
+            }
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
             JOptionPane.showMessageDialog(
                     this,
-                    "Erro ao cadastrar candidato: " + e.getMessage()
+                    "Erro ao salvar candidato:\n\n" + e.getMessage(),
+                    "Erro",
+                    JOptionPane.ERROR_MESSAGE
             );
         }
+    
+
+    
 
 
 
@@ -1022,25 +1189,7 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
 
 
     public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException ex) {
-            logger.log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-
-        /* Create and display the form */
-        java.awt.EventQueue.invokeLater(() -> new TelaCadastroDeCandidato().setVisible(true));
+        
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

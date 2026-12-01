@@ -9,8 +9,15 @@ import model.Cargo;
 import model.Partido;
 import model.Vice;
 import java.awt.Image;
-import java.sql.SQLException;
 import java.util.ArrayList;
+import dao.EleitorDAO;
+import dao.EleicaoDAO;
+import dao.UsuarioDAO;
+import dao.VotoDAO;
+import model.Eleitor;
+import model.Usuario;
+import model.Voto;
+import java.util.Comparator;
 
 
 public class TelaVotacao extends javax.swing.JFrame {
@@ -20,53 +27,420 @@ public class TelaVotacao extends javax.swing.JFrame {
     
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(TelaVotacao.class.getName());
 
-    // Variáveis responsáveis por controlar a votação atual.
+    private int ID_ELEICAO = -1;
+    
+    // Controle do voto atual
     private String numeroDigitado = "";
     private boolean votoBranco = false;
     private int quantidadeDigitos = 4;
     private Candidato candidatoSelecionado = null;
     private boolean aguardandoAvanco = false;
-
-
-    // Controle da sequência de cargos da eleição.
+    private boolean processandoVoto = false;
+    private boolean consultaNumeroRealizada = false;
+    
+    // Controle dos cargos
     private ArrayList<Cargo> listaCargos = new ArrayList<>();
     private int indiceCargoAtual = 0;
     private Cargo cargoAtual = null;
 
-
-    // Acesso aos dados armazenados no banco.
+    // DAOs
     private final CandidatoDAO candidatoDAO = new CandidatoDAO();
     private final CargoDAO cargoDAO = new CargoDAO();
     private final PartidoDAO partidoDAO = new PartidoDAO();
+    private final EleitorDAO eleitorDAO = new EleitorDAO();
+    private final EleicaoDAO eleicaoDAO = new EleicaoDAO();
+    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final VotoDAO votoDAO = new VotoDAO();
+
+    // Controle dos eleitores
+    private ArrayList<Eleitor> listaEleitores = new ArrayList<>();
+    private int indiceEleitorAtual = 0;
+    private Eleitor eleitorAtual = null;
+
+    // Controle geral
+    private boolean votacaoEncerrada = false;
     
-    public TelaVotacao() {
+    private TelaSistema telaSistema;
+
+    public TelaVotacao(TelaSistema telaSistema) {
+        this.telaSistema = telaSistema;
         initComponents();
-        // Inicia os campos numéricos de acordo com a quantidade de dígitos.
-        atualizarNumero();
-    
         
-        javax.swing.JButton[] botoes = {
-        botao0, botao1, botao2, botao3, botao4,
-        botao5, botao6, botao7, botao8, botao9,
-        BotaoBranco, BotaoCorrige, BotaoConfirma
-    };
+        botaoVoltarMenu.setVisible(false);
 
-    for (javax.swing.JButton botao : botoes) {
-        botao.setContentAreaFilled(false);
-        botao.setOpaque(true);
-        botao.setBorderPainted(false);
-        botao.setFocusPainted(false);
+        atualizarNumero();
+
+        JButton[] botoes = {
+            botao0, botao1, botao2, botao3, botao4,
+            botao5, botao6, botao7, botao8, botao9,
+            BotaoBranco, BotaoCorrige, BotaoConfirma
+        };
+
+        for (JButton botao : botoes) {
+            botao.setContentAreaFilled(false);
+            botao.setOpaque(true);
+            botao.setBorderPainted(false);
+            botao.setFocusPainted(false);
+        }
+
+        limparDadosCandidato();
+
+        carregarCargos();
+
+        iniciarEleicao();
     }
 
-    // Configuração inicial das informações do candidato
-    limparDadosCandidato();
-
-    // Carrega os cargos cadastrados no banco
-    carregarCargos();
-    
+    private TelaVotacao() {
+        this(null);
     }
     
-    // Atualiza as cores das barrinhas conforme o andamento da votação.
+    
+    // Encerra a votação e atualiza o banco de dados.
+    private void finalizarVotacaoVisual(String mensagem) {
+
+        try {
+            if (!eleicaoDAO.encerrarEleicao(ID_ELEICAO)) {
+                throw new java.sql.SQLException(
+                        "Não foi possível encerrar a eleição no banco de dados."
+                );
+            }
+
+            votacaoEncerrada = true;
+            processandoVoto = false;
+
+            habilitarTeclado(false);
+            botaoEncerrar.setEnabled(false);
+            botaoVoltarMenu.setVisible(true);
+
+            eleitorAtual = null;
+            cargoAtual = null;
+
+            limparVoto();
+
+            cargoNome.setText("VOTAÇÃO ENCERRADA");
+            labelMensagem.setText("FIM DA VOTAÇÃO. OBRIGADO!");
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    mensagem,
+                    "Votação encerrada",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+
+        } catch (Exception e) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Erro ao encerrar a eleição:\n" + e.getMessage(),
+                    "Erro",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    // Encerra a interface quando não é possível iniciar a votação.
+    private void encerrarInterface(String mensagem) {
+
+        votacaoEncerrada = true;
+
+        habilitarTeclado(false);
+        botaoEncerrar.setEnabled(false);
+        botaoVoltarMenu.setVisible(true);
+
+        cargoAtual = null;
+        eleitorAtual = null;
+
+        cargoNome.setText("VOTAÇÃO INDISPONÍVEL");
+        labelMensagem.setText(mensagem);
+
+        JOptionPane.showMessageDialog(
+                this,
+                mensagem,
+                "Votação indisponível",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+    }
+
+    // Solicita confirmação e senha do administrador para encerrar.
+    private void solicitarEncerramento() {
+
+        if (votacaoEncerrada) {
+            return;
+        }
+
+        int resposta = JOptionPane.showConfirmDialog(
+                this,
+                "Deseja realmente encerrar a votação?",
+                "Encerramento administrativo",
+                JOptionPane.YES_NO_OPTION
+        );
+
+        if (resposta != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        JPasswordField campoSenha = new JPasswordField();
+
+        int opcao = JOptionPane.showConfirmDialog(
+                this,
+                campoSenha,
+                "Digite a senha do administrador",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+        );
+
+        if (opcao != JOptionPane.OK_OPTION) {
+            return;
+        }
+
+        try {
+
+            String senhaDigitada = new String(campoSenha.getPassword());
+
+            Usuario admin = usuarioDAO.autenticarAdmin(
+                    "admin",
+                    senhaDigitada
+            );
+
+            if (admin == null) {
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Senha incorreta.",
+                        "Acesso negado",
+                        JOptionPane.ERROR_MESSAGE
+                );
+
+                return;
+            }
+
+            finalizarVotacaoVisual(
+                    "A votação foi encerrada pelo administrador."
+            );
+
+        } catch (Exception e) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Erro ao encerrar a votação:\n" + e.getMessage(),
+                    "Erro",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    // Inicia a eleição.
+    private void iniciarEleicao() {
+
+        try {
+            ID_ELEICAO = votoDAO.buscarEleicaoAberta();
+
+            if (ID_ELEICAO == -1) {
+                encerrarInterface("Não existe uma eleição aberta.");
+                return;
+            }
+
+            if (!eleicaoDAO.verificarEleicaoAberta(ID_ELEICAO)) {
+                encerrarInterface("Esta eleição não está aberta.");
+                return;
+            }
+
+            if (listaCargos == null || listaCargos.isEmpty()) {
+                encerrarInterface("Não existem cargos cadastrados.");
+                return;
+            }
+
+            carregarEleitores();
+
+            if (listaEleitores.isEmpty()) {
+                encerrarInterface("Não existem eleitores cadastrados.");
+                return;
+            }
+
+            botaoEncerrar.setEnabled(true);
+
+            iniciarProximoEleitor();
+
+        } catch (Exception e) {
+
+            encerrarInterface(
+                    "Erro ao iniciar a votação: " + e.getMessage()
+            );
+        }
+    }
+
+    // Carrega os eleitores cadastrados.
+    private void carregarEleitores() {
+
+        listaEleitores = eleitorDAO.listarTodos();
+
+        if (listaEleitores == null) {
+            listaEleitores = new ArrayList<>();
+        }
+
+        listaEleitores.sort(
+                Comparator.comparingInt(Eleitor::getId_eleitor)
+        );
+
+        indiceEleitorAtual = 0;
+        
+    }
+
+    // Localiza o próximo eleitor que ainda não votou.
+    private void iniciarProximoEleitor() {
+
+        if (votacaoEncerrada) {
+            return;
+        }
+
+        eleitorAtual = null;
+
+        while (indiceEleitorAtual < listaEleitores.size()) {
+
+            Eleitor eleitor = listaEleitores.get(indiceEleitorAtual);
+            indiceEleitorAtual++;
+
+            if (!eleitor.isStatus_voto()) {
+                eleitorAtual = eleitor;
+                break;
+            }
+        }
+
+        if (eleitorAtual == null) {
+
+            finalizarVotacaoVisual(
+                    "Todos os eleitores concluíram a votação!"
+            );
+
+            return;
+        }
+
+        indiceCargoAtual = 0;
+
+        atualizarCargoAtual();
+
+        if (cargoAtual == null) {
+            habilitarTeclado(false);
+            return;
+        }
+
+        limparVoto();
+        habilitarTeclado(true);
+
+        JOptionPane.showMessageDialog(
+                this,
+                "O próximo eleitor já pode se dirigir à urna.\n"
+                + "A votação será iniciada.",
+                "Urna pronta",
+                JOptionPane.INFORMATION_MESSAGE
+        );
+    }
+
+    // Marca o eleitor como alguém que já concluiu a votação.
+    private void finalizarVotoEleitor() {
+
+        try {
+
+            if (!eleitorDAO.atualizarStatusVoto(
+                    eleitorAtual.getId_eleitor())) {
+
+                throw new java.sql.SQLException(
+                        "Não foi possível atualizar o status do eleitor."
+                );
+            }
+
+            iniciarProximoEleitor();
+
+        } catch (Exception e) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Erro ao atualizar a situação do eleitor:\n"
+                    + e.getMessage(),
+                    "Erro",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    // Avança para o próximo cargo.
+    private void avancarVotacao() {
+
+        limparVoto();
+
+        indiceCargoAtual++;
+
+        if (indiceCargoAtual < listaCargos.size()) {
+
+            atualizarCargoAtual();
+
+        } else {
+
+            finalizarVotoEleitor();
+        }
+    }
+
+    // Registra o voto no banco de dados.
+    private void registrarVotoAtual() throws Exception {
+
+        String numeroVotado;
+        String tipoVoto;
+
+        if (votoBranco) {
+
+            numeroVotado = "BRANCO";
+            tipoVoto = "BRANCO";
+
+        } else if (candidatoSelecionado == null) {
+
+            numeroVotado = numeroDigitado;
+            tipoVoto = "NULO";
+
+        } else {
+
+            numeroVotado = numeroDigitado;
+            tipoVoto = "VALIDO";
+        }
+
+        String regiao = String.valueOf(comboEstado.getSelectedItem());
+
+        Voto voto = new Voto(
+                0,
+                ID_ELEICAO,
+                cargoAtual.getId_cargo(),
+                numeroVotado,
+                tipoVoto,
+                "",
+                regiao
+        );
+
+        if (!votoDAO.registrarVoto(voto)) {
+            throw new java.sql.SQLException(
+                    "O banco de dados não confirmou o registro do voto."
+            );
+        }
+    }
+
+    // Habilita ou desabilita os botões da urna.
+    private void habilitarTeclado(boolean habilitar) {
+
+        botao0.setEnabled(habilitar);
+        botao1.setEnabled(habilitar);
+        botao2.setEnabled(habilitar);
+        botao3.setEnabled(habilitar);
+        botao4.setEnabled(habilitar);
+        botao5.setEnabled(habilitar);
+        botao6.setEnabled(habilitar);
+        botao7.setEnabled(habilitar);
+        botao8.setEnabled(habilitar);
+        botao9.setEnabled(habilitar);
+
+        BotaoBranco.setEnabled(habilitar);
+        BotaoCorrige.setEnabled(habilitar);
+        BotaoConfirma.setEnabled(habilitar);
+    }
+
+    // Atualiza as barras de progresso dos cargos.
     private void atualizarBarrasProgresso() {
 
         javax.swing.JPanel[] barras = {
@@ -77,23 +451,32 @@ public class TelaVotacao extends javax.swing.JFrame {
 
             barras[i].setOpaque(true);
 
-            if (i < indiceCargoAtual) {
-                // Cargos que já foram concluídos.
-                barras[i].setBackground(new java.awt.Color(92, 184, 92));
+            barras[i].setVisible(i < listaCargos.size());
 
-            } else if (i == indiceCargoAtual && cargoAtual != null) {
-                // Cargo que está sendo votado no momento.
-                barras[i].setBackground(new java.awt.Color(249, 168, 37));
+            if (i >= listaCargos.size()) {
+                continue;
+            }
+
+            if (i < indiceCargoAtual) {
+
+                barras[i].setBackground(
+                        new java.awt.Color(92, 184, 92)
+                );
+
+            } else if (i == indiceCargoAtual) {
+
+                barras[i].setBackground(
+                        new java.awt.Color(249, 168, 37)
+                );
 
             } else {
-                // Cargos que ainda não foram iniciados.
+
                 barras[i].setBackground(java.awt.Color.BLACK);
             }
         }
     }
-    
-    
-    // Adiciona um dígito e procura o candidato quando o número estiver completo.
+
+    // Adiciona um dígito ao número digitado.
     private void adicionarDigito(String numero) {
 
         if (cargoAtual == null || aguardandoAvanco || votoBranco) {
@@ -106,16 +489,20 @@ public class TelaVotacao extends javax.swing.JFrame {
         }
 
         numeroDigitado += numero;
+
         atualizarNumero();
 
         if (numeroDigitado.length() == quantidadeDigitos) {
+
             buscarCandidato();
+
         } else {
+
             labelMensagem.setText("CONTINUE DIGITANDO O NÚMERO.");
         }
     }
 
-    // Atualiza os campos numéricos e mostra somente os necessários para o cargo.
+    // Atualiza os campos numéricos da urna.
     private void atualizarNumero() {
 
         numero1.setText("");
@@ -145,103 +532,130 @@ public class TelaVotacao extends javax.swing.JFrame {
         }
     }
 
-    // Limpa a escolha atual para permitir uma nova digitação.
+    // Limpa o voto atual.
     private void limparVoto() {
 
         numeroDigitado = "";
         votoBranco = false;
+        consultaNumeroRealizada = false;
+        candidatoSelecionado = null;
+        aguardandoAvanco = false;
 
         atualizarNumero();
         limparDadosCandidato();
-    }
-
-    // Carrega os cargos e inicia a votação pelo primeiro da lista.
-    private void carregarCargos() {
-
-        try {
-            listaCargos = cargoDAO.listarTodos();
-
-            if (listaCargos == null || listaCargos.isEmpty()) {
-                cargoAtual = null;
-                labelMensagem.setText("NENHUM CARGO CADASTRADO.");
-                BotaoConfirma.setEnabled(false);
-                BotaoBranco.setEnabled(false);
-                BotaoCorrige.setEnabled(false);
-                return;
-            }
-
-            indiceCargoAtual = 0;
-            atualizarCargoAtual();
-
-        } catch (Exception e) {
-            labelMensagem.setText("ERRO AO CARREGAR OS CARGOS.");
-            BotaoConfirma.setEnabled(false);
-            BotaoBranco.setEnabled(false);
-            BotaoCorrige.setEnabled(false);
-        }
-    }
-
-    // Atualiza o cargo, a quantidade de dígitos e o progresso da votação.
-    private void atualizarCargoAtual() {
-
-        if (indiceCargoAtual >= listaCargos.size()) {
-            finalizarVotacaoVisual();
-            return;
-        }
-
-        cargoAtual = listaCargos.get(indiceCargoAtual);
-        quantidadeDigitos = cargoAtual.getQtd_digitos();
-
-        if (quantidadeDigitos < 1 || quantidadeDigitos > 4) {
-            cargoAtual = null;
-            labelMensagem.setText("QUANTIDADE DE DÍGITOS INVÁLIDA PARA ESTE CARGO.");
-
-            BotaoConfirma.setEnabled(false);
-            BotaoBranco.setEnabled(false);
-            BotaoCorrige.setEnabled(false);
-            return;
-        }
-
-        // Atualiza o nome do cargo exibido na tela.
-        cargoNome.setText(cargoAtual.getNome());
-
-        // Atualiza as cores das quatro barrinhas.
-        atualizarBarrasProgresso();
-
-        // Limpa os dados do voto anterior e prepara o próximo cargo.
-        limparVoto();
 
         labelMensagem.setText("AGUARDANDO VOTO...");
     }
 
-    // Procura o candidato pelo número digitado e pelo cargo atual.
-    private void buscarCandidato() {
+    // Carrega os cargos cadastrados.
+    private void carregarCargos() {
 
         try {
-            candidatoSelecionado = candidatoDAO.buscarPorNumero(
-                numeroDigitado,
-                cargoAtual.getId_cargo()
+
+            listaCargos = cargoDAO.listarTodos();
+
+            if (listaCargos == null) {
+                listaCargos = new ArrayList<>();
+            }
+
+        } catch (Exception e) {
+
+            listaCargos = new ArrayList<>();
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Erro ao carregar os cargos:\n" + e.getMessage(),
+                    "Erro",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    // Atualiza o cargo que está sendo votado.
+    private void atualizarCargoAtual() {
+
+        if (indiceCargoAtual < 0
+                || indiceCargoAtual >= listaCargos.size()) {
+
+            cargoAtual = null;
+            habilitarTeclado(false);
+            return;
+        }
+
+        cargoAtual = listaCargos.get(indiceCargoAtual);
+
+        quantidadeDigitos = cargoAtual.getQtd_digitos();
+
+        if (quantidadeDigitos < 1 || quantidadeDigitos > 4) {
+
+            cargoAtual = null;
+
+            labelMensagem.setText(
+                    "QUANTIDADE DE DÍGITOS INVÁLIDA PARA ESTE CARGO."
             );
 
+            habilitarTeclado(false);
+            return;
+        }
+
+        cargoNome.setText(cargoAtual.getNome());
+
+        atualizarBarrasProgresso();
+        limparVoto();
+
+        labelMensagem.setText("AGUARDANDO VOTO...");
+        habilitarTeclado(true);
+    }
+
+    private void buscarCandidato() {
+
+        consultaNumeroRealizada = false;
+        candidatoSelecionado = null;
+
+        try {
+
+            candidatoSelecionado = candidatoDAO.buscarPorNumero(
+                    numeroDigitado,
+                    cargoAtual.getId_cargo()
+            );
+
+            consultaNumeroRealizada = true;
+
             if (candidatoSelecionado == null) {
+
                 limparDadosCandidato();
-                labelMensagem.setText("NÃO ENCONTRAMOS ESSE NÚMERO.");
+
+                labelMensagem.setText(
+                        "NÚMERO NÃO ENCONTRADO. VOTO NULO."
+                );
+
                 return;
             }
 
             mostrarCandidato(candidatoSelecionado);
 
         } catch (Exception e) {
+
             candidatoSelecionado = null;
+            consultaNumeroRealizada = false;
+
             limparDadosCandidato();
+
             labelMensagem.setText("ERRO AO CONSULTAR O CANDIDATO.");
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Não foi possível consultar o candidato:\n"
+                    + e.getMessage(),
+                    "Erro",
+                    JOptionPane.ERROR_MESSAGE
+            );
         }
     }
 
-    // Exibe as informações somente depois de encontrar o candidato.
+    // Exibe as informações do candidato encontrado.
     private void mostrarCandidato(Candidato candidato) {
 
-        // Torna visíveis os campos do candidato encontrado.
         jLabel6.setVisible(true);
         jLabel1.setVisible(true);
 
@@ -253,8 +667,9 @@ public class TelaVotacao extends javax.swing.JFrame {
         labelNomeCandidato1.setText(candidato.getNome());
 
         try {
+
             Partido partido = partidoDAO.buscarPorId(
-                candidato.getId_partido()
+                    candidato.getId_partido()
             );
 
             if (partido != null) {
@@ -264,12 +679,12 @@ public class TelaVotacao extends javax.swing.JFrame {
             }
 
         } catch (Exception e) {
+
             labelPartido.setText("ERRO AO CONSULTAR PARTIDO");
         }
 
         mostrarImagem(labelFoto1, candidato.getCaminho_foto());
 
-        // Verifica se o candidato possui vice cadastrado.
         Vice vice = candidato.getVice();
 
         if (vice != null) {
@@ -279,6 +694,7 @@ public class TelaVotacao extends javax.swing.JFrame {
             labelFoto.setVisible(true);
 
             jLabel13.setText(vice.getNome());
+
             mostrarImagem(labelFoto, vice.getCaminho_foto());
 
         } else {
@@ -291,7 +707,7 @@ public class TelaVotacao extends javax.swing.JFrame {
         labelMensagem.setText("CANDIDATO ENCONTRADO.");
     }
 
-    // Carrega uma imagem e ajusta seu tamanho ao espaço disponível.
+    // Carrega e redimensiona uma imagem.
     private void mostrarImagem(javax.swing.JLabel label, String caminho) {
 
         if (caminho == null || caminho.trim().isEmpty()) {
@@ -300,39 +716,81 @@ public class TelaVotacao extends javax.swing.JFrame {
             return;
         }
 
-        ImageIcon imagem = new ImageIcon(caminho);
+        try {
 
-        if (imagem.getIconWidth() <= 0) {
+            java.awt.image.BufferedImage imagemOriginal
+                    = javax.imageio.ImageIO.read(new java.io.File(caminho));
+
+            if (imagemOriginal == null) {
+                label.setIcon(null);
+                label.setText("Sem foto");
+                return;
+            }
+
+            int largura = label.getWidth();
+            int altura = label.getHeight();
+
+            if (largura <= 0 || altura <= 0) {
+                java.awt.Dimension tamanho = label.getPreferredSize();
+                largura = tamanho.width;
+                altura = tamanho.height;
+            }
+
+            largura -= 4;
+            altura -= 4;
+
+            if (largura <= 0 || altura <= 0) {
+                label.setIcon(null);
+                label.setText("Sem foto");
+                return;
+            }
+
+            double proporcao = Math.min(
+                    (double) largura / imagemOriginal.getWidth(),
+                    (double) altura / imagemOriginal.getHeight()
+            );
+
+            int novaLargura = Math.max(
+                    1, (int) (imagemOriginal.getWidth() * proporcao)
+            );
+
+            int novaAltura = Math.max(
+                    1, (int) (imagemOriginal.getHeight() * proporcao)
+            );
+
+            Image imagemRedimensionada = imagemOriginal.getScaledInstance(
+                    novaLargura,
+                    novaAltura,
+                    Image.SCALE_SMOOTH
+            );
+
+            label.setHorizontalAlignment(
+                    javax.swing.SwingConstants.CENTER
+            );
+
+            label.setVerticalAlignment(
+                    javax.swing.SwingConstants.CENTER
+            );
+
+            label.setText("");
+            label.setIcon(new ImageIcon(imagemRedimensionada));
+
+        } catch (java.io.IOException e) {
+
             label.setIcon(null);
-            label.setText("Sem foto");
-            return;
+            label.setText("Erro ao carregar foto");
+
+            System.out.println(
+                    "Erro ao carregar imagem: " + e.getMessage()
+            );
         }
-
-        int largura = label.getWidth();
-        int altura = label.getHeight();
-
-        if (largura <= 0 || altura <= 0) {
-            label.setIcon(null);
-            label.setText("Sem foto");
-            return;
-        }
-
-        Image imagemRedimensionada = imagem.getImage().getScaledInstance(
-            largura,
-            altura,
-            Image.SCALE_SMOOTH
-        );
-
-        label.setText("");
-        label.setIcon(new ImageIcon(imagemRedimensionada));
     }
-
-    // Oculta e limpa todas as informações do candidato.
+    
+    // Limpa e oculta as informações do candidato.
     private void limparDadosCandidato() {
 
         candidatoSelecionado = null;
 
-        // Oculta os rótulos e os dados do candidato.
         jLabel6.setVisible(false);
         jLabel1.setVisible(false);
 
@@ -341,7 +799,6 @@ public class TelaVotacao extends javax.swing.JFrame {
         labelFoto1.setVisible(false);
         labelCargoFoto.setVisible(false);
 
-        // Limpa os textos e as imagens.
         labelNomeCandidato1.setText("");
         labelPartido.setText("");
 
@@ -351,85 +808,148 @@ public class TelaVotacao extends javax.swing.JFrame {
         labelFoto.setIcon(null);
         labelFoto.setText("foto do vice");
 
-        // O vice também começa oculto.
         jLabel12.setVisible(false);
         jLabel13.setVisible(false);
         labelFoto.setVisible(false);
     }
 
-    // Confirma visualmente a escolha e avança para o próximo cargo.
+    // Valida, registra e confirma o voto.
     private void confirmarVotoVisual() {
 
-        if (aguardandoAvanco || cargoAtual == null) {
+        if (votacaoEncerrada || eleitorAtual == null
+                || processandoVoto) {
+            return;
+        }
+
+        if (cargoAtual == null) {
             return;
         }
 
         if (!votoBranco && numeroDigitado.isEmpty()) {
-            labelMensagem.setText("DIGITE O NÚMERO OU SELECIONE BRANCO.");
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Digite um número ou escolha BRANCO.",
+                    "Atenção",
+                    JOptionPane.WARNING_MESSAGE
+            );
+
             return;
         }
 
         if (!votoBranco && numeroDigitado.length() < quantidadeDigitos) {
-            labelMensagem.setText("FALTAM DÍGITOS PARA COMPLETAR O NÚMERO.");
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Faltam dígitos: este cargo tem "
+                    + quantidadeDigitos + ".",
+                    "Número incompleto",
+                    JOptionPane.WARNING_MESSAGE
+            );
+
             return;
         }
 
-        if (!votoBranco && candidatoSelecionado == null) {
-            labelMensagem.setText("NÚMERO INVÁLIDO. CORRIJA O VOTO.");
+        if (!votoBranco && !consultaNumeroRealizada) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Não foi possível verificar o número digitado.",
+                    "Atenção",
+                    JOptionPane.WARNING_MESSAGE
+            );
+
             return;
         }
 
-        aguardandoAvanco = true;
+        String mensagemConfirmacao;
 
         if (votoBranco) {
-            labelMensagem.setText("VOTO EM BRANCO CONFIRMADO.");
+
+            mensagemConfirmacao
+                    = "VOCÊ ESCOLHEU VOTO EM BRANCO.\n\n"
+                    + "Deseja confirmar seu voto?";
+
+        } else if (candidatoSelecionado == null) {
+
+            mensagemConfirmacao
+                    = "NÚMERO DIGITADO: " + numeroDigitado + "\n\n"
+                    + "CANDIDATO NÃO ENCONTRADO.\n"
+                    + "SEU VOTO SERÁ REGISTRADO COMO NULO.\n\n"
+                    + "Deseja confirmar seu voto?";
+
         } else {
-            labelMensagem.setText("VOTO CONFIRMADO.");
+
+            mensagemConfirmacao
+                    = "CANDIDATO: " + candidatoSelecionado.getNome() + "\n"
+                    + "PARTIDO: " + labelPartido.getText() + "\n"
+                    + "NÚMERO: " + numeroDigitado + "\n\n"
+                    + "Deseja confirmar seu voto?";
         }
 
-        // Aguarda um instante para o eleitor visualizar a confirmação.
-        javax.swing.Timer temporizador = new javax.swing.Timer(1200, evento -> {
-            aguardandoAvanco = false;
-            indiceCargoAtual++;
+        int resposta = JOptionPane.showConfirmDialog(
+                this,
+                mensagemConfirmacao,
+                "Confirmação de voto",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
 
-            if (indiceCargoAtual < listaCargos.size()) {
-                atualizarCargoAtual();
-                labelMensagem.setText("PRÓXIMO CARGO: " + cargoAtual.getNome());
-            } else {
-                finalizarVotacaoVisual();
-            }
-        });
+        if (resposta != JOptionPane.YES_OPTION) {
 
-        temporizador.setRepeats(false);
-        temporizador.start();
+            labelMensagem.setText(
+                    "VOTO NÃO CONFIRMADO. VOCÊ PODE CORRIGIR."
+            );
+
+            return;
+        }
+
+        processandoVoto = true;
+        habilitarTeclado(false);
+
+        try {
+
+            registrarVotoAtual();
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "VOTO CONFIRMADO!",
+                    "Confirmação",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+
+            avancarVotacao();
+
+        } catch (Exception e) {
+
+            habilitarTeclado(true);
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Não foi possível registrar o voto:\n"
+                    + e.getMessage(),
+                    "Erro",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+        } finally {
+
+            processandoVoto = false;
+        }
     }
+    
+    
+    private void voltarParaSistema() {
 
-    // Apresenta a mensagem final quando todos os cargos forem concluídos.
-    private void finalizarVotacaoVisual() {
+        if (telaSistema != null) {
+            telaSistema.setVisible(true);
+            telaSistema.atualizarIndicadores();
+        }
 
-        cargoAtual = null;
-
-        limparVoto();
-
-        cargoNome.setText("VOTAÇÃO ENCERRADA");
-
-        labelMensagem.setText("FIM DA VOTAÇÃO. OBRIGADO!");
-
-        BotaoConfirma.setEnabled(false);
-        BotaoBranco.setEnabled(false);
-        BotaoCorrige.setEnabled(false);
-
-        botao0.setEnabled(false);
-        botao1.setEnabled(false);
-        botao2.setEnabled(false);
-        botao3.setEnabled(false);
-        botao4.setEnabled(false);
-        botao5.setEnabled(false);
-        botao6.setEnabled(false);
-        botao7.setEnabled(false);
-        botao8.setEnabled(false);
-        botao9.setEnabled(false);
+        dispose();
     }
+    
+    
 
 
 
@@ -515,6 +1035,8 @@ public class TelaVotacao extends javax.swing.JFrame {
         BotaoBranco = new javax.swing.JButton();
         jPanel6 = new javax.swing.JPanel();
         BotaoConfirma = new javax.swing.JButton();
+        botaoEncerrar = new javax.swing.JButton();
+        botaoVoltarMenu = new javax.swing.JButton();
 
         jButton3.setText("jButton3");
 
@@ -763,6 +1285,8 @@ public class TelaVotacao extends javax.swing.JFrame {
         labelFoto1.setOpaque(true);
         jPanel3.add(labelFoto1, new org.netbeans.lib.awtextra.AbsoluteConstraints(430, 270, 100, 120));
 
+        labelMensagem.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        labelMensagem.setForeground(new java.awt.Color(102, 51, 0));
         labelMensagem.setText("AGUARDANDO VOTO...");
         jPanel3.add(labelMensagem, new org.netbeans.lib.awtextra.AbsoluteConstraints(10, 340, -1, -1));
 
@@ -1335,6 +1859,18 @@ public class TelaVotacao extends javax.swing.JFrame {
 
         jPanel1.add(jPanel6, new org.netbeans.lib.awtextra.AbsoluteConstraints(961, 327, -1, 312));
 
+        botaoEncerrar.setBackground(new java.awt.Color(255, 51, 51));
+        botaoEncerrar.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        botaoEncerrar.setText("Encerrar Votação");
+        botaoEncerrar.addActionListener(this::botaoEncerrarActionPerformed);
+        jPanel1.add(botaoEncerrar, new org.netbeans.lib.awtextra.AbsoluteConstraints(30, 650, 200, 40));
+
+        botaoVoltarMenu.setBackground(new java.awt.Color(255, 153, 51));
+        botaoVoltarMenu.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        botaoVoltarMenu.setText("Voltar ao menu");
+        botaoVoltarMenu.addActionListener(this::botaoVoltarMenuActionPerformed);
+        jPanel1.add(botaoVoltarMenu, new org.netbeans.lib.awtextra.AbsoluteConstraints(250, 650, 190, 40));
+
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
         layout.setHorizontalGroup(
@@ -1433,6 +1969,17 @@ public class TelaVotacao extends javax.swing.JFrame {
         { 
         }    }//GEN-LAST:event_BotaoConfirmaActionPerformed
 
+    private void botaoEncerrarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoEncerrarActionPerformed
+        solicitarEncerramento();
+
+    }//GEN-LAST:event_botaoEncerrarActionPerformed
+
+    private void botaoVoltarMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoVoltarMenuActionPerformed
+        voltarParaSistema();
+
+
+    }//GEN-LAST:event_botaoVoltarMenuActionPerformed
+
     /**
      * @param args the command line arguments
      */
@@ -1470,6 +2017,8 @@ public class TelaVotacao extends javax.swing.JFrame {
     private javax.swing.JButton botao7;
     private javax.swing.JButton botao8;
     private javax.swing.JButton botao9;
+    private javax.swing.JButton botaoEncerrar;
+    private javax.swing.JButton botaoVoltarMenu;
     private javax.swing.JLabel cargoNome;
     private javax.swing.JComboBox<String> comboEstado;
     private javax.swing.JPanel fundoBrancoCampoNumero1;
