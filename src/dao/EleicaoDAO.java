@@ -66,9 +66,97 @@ public class EleicaoDAO {
         }
     }
 
+    // Garante que exista uma eleição aberta e devolve o ID dela.
+    //
+    // 1) Se já existe uma eleição ABERTA, devolve o ID dela.
+    // 2) Se não existe, mas há uma eleição recém-criada no banco
+    //    (status AGUARDANDO, que é o padrão do banco), ela é aberta
+    //    agora e o ID dela é devolvido.
+    // 3) Se não existe nenhuma das duas, devolve -1.
+    //
+    // Com isso, criar uma eleição no banco já libera a urna, e a
+    // eleição só volta a ficar fechada quando a votação termina
+    // (encerrarEleicao).
+    public int abrirEleicaoAtual() throws SQLException {
+
+        try (Connection conexao = Conexao.getConexao()) {
+
+            // 1) Procura eleição já aberta.
+            int idAberta = -1;
+            int quantidade = 0;
+
+            String sqlAbertas
+                    = "SELECT id_eleicao FROM eleicao WHERE status = 'ABERTA'";
+
+            try (PreparedStatement stmt = conexao.prepareStatement(sqlAbertas); ResultSet rs = stmt.executeQuery()) {
+
+                while (rs.next()) {
+                    idAberta = rs.getInt("id_eleicao");
+                    quantidade++;
+                }
+            }
+
+            if (quantidade > 1) {
+                throw new SQLException(
+                        "Existe mais de uma eleição aberta. "
+                        + "Deixe apenas uma aberta.");
+            }
+
+            if (quantidade == 1) {
+                return idAberta;
+            }
+
+            // 2) Nenhuma aberta: pega a eleição mais recente que ainda
+            //    não foi aberta.
+            int idNova = -1;
+
+            String sqlNova = "SELECT id_eleicao FROM eleicao "
+                    + "WHERE status = 'AGUARDANDO' "
+                    + "ORDER BY id_eleicao DESC LIMIT 1";
+
+            try (PreparedStatement stmt = conexao.prepareStatement(sqlNova); ResultSet rs = stmt.executeQuery()) {
+
+                if (rs.next()) {
+                    idNova = rs.getInt("id_eleicao");
+                }
+            }
+
+            if (idNova == -1) {
+                return -1;
+            }
+
+            String sqlAbrir = "UPDATE eleicao "
+                    + "SET status = 'ABERTA', "
+                    + "data_inicio = COALESCE(data_inicio, NOW()), "
+                    + "data_fim = NULL "
+                    + "WHERE id_eleicao = ? AND status = 'AGUARDANDO'";
+
+            try (PreparedStatement stmt = conexao.prepareStatement(sqlAbrir)) {
+                stmt.setInt(1, idNova);
+                stmt.executeUpdate();
+            }
+
+            return idNova;
+        }
+    }
+
     // Cadastra uma nova eleição.
     // O MySQL gera automaticamente o ID.
+    // Só é permitido criar uma nova eleição quando todas as outras
+    // já estiverem encerradas.
     public int cadastrar(Eleicao eleicao) throws SQLException {
+
+        String sqlVerifica = "SELECT COUNT(*) FROM eleicao "
+                + "WHERE status <> 'ENCERRADA'";
+
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sqlVerifica); ResultSet rs = stmt.executeQuery()) {
+
+            if (rs.next() && rs.getInt(1) > 0) {
+                throw new SQLException(
+                        "Já existe uma eleição em andamento. "
+                        + "Encerre-a antes de criar outra.");
+            }
+        }
 
         String sql = "INSERT INTO eleicao "
                 + "(descricao, status, data_inicio, data_fim) "
@@ -174,4 +262,7 @@ public class EleicaoDAO {
             }
         }
     }
+    
+    
+    
 }

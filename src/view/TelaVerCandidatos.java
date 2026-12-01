@@ -57,6 +57,21 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
         setResizable(false);
+        
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+
+                if (telaGerenciar != null) {
+                    telaGerenciar.setLocationRelativeTo(null);
+                    telaGerenciar.setVisible(true);
+
+                } else if (telaSistema != null) {
+                    telaSistema.setLocationRelativeTo(null);
+                    telaSistema.setVisible(true);
+                }
+            }
+        });
 
         // Barra de pesquisa.
         campoBarraPesquisa.setFont(new java.awt.Font("Segoe UI", 0, 15));
@@ -278,7 +293,7 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
         int resposta = JOptionPane.showConfirmDialog(
                 this,
                 "Tem certeza de que deseja excluir este candidato?\n"
-                + "Ele deixará de aparecer na lista, mas seus votos serão preservados.",
+                + "Ele será removido definitivamente do banco de dados.",
                 "Confirmar exclusão",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE
@@ -290,15 +305,32 @@ public class TelaVerCandidatos extends javax.swing.JFrame {
 
         try {
 
-            candidatoDAO.desativar(idCandidato);
+            if (candidatoDAO.excluir(idCandidato)) {
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Candidato excluído com sucesso!",
-                    "Exclusão concluída",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Candidato excluído com sucesso!",
+                        "Exclusão concluída",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
 
+            } else {
+
+                // Já recebeu votos: não pode ser apagado do banco.
+                candidatoDAO.desativar(idCandidato);
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Este candidato já recebeu votos, por isso não pode\n"
+                        + "ser apagado do banco (os votos dele ficariam sem\n"
+                        + "candidato nos resultados).\n"
+                        + "Ele foi desativado e não aparece mais na lista.",
+                        "Candidato desativado",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+            }
+
+            carregarFiltros();
             atualizarTabela();
 
         } catch (SQLException e) {

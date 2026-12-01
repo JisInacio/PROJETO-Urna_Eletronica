@@ -11,22 +11,22 @@ import java.util.ArrayList;
 
 public class VotoDAO {
 
-    // O ID é gerado pelo próprio comando SQL.
-    // Registra um voto sem armazenar a identidade do eleitor.
-    public boolean registrarVoto(Voto voto) {
+    // Registra o voto junto do eleitor (o banco exige id_eleitor).
+    public boolean registrarVoto(Voto voto, int idEleitor) {
 
         String sql = "INSERT INTO voto "
-                + "(id_eleicao, id_cargo, numero_votado, "
+                + "(id_eleitor, id_eleicao, id_cargo, numero_votado, "
                 + "tipo_voto, data_hora, regiao) "
-                + "VALUES (?, ?, ?, ?, NOW(), ?)";
+                + "VALUES (?, ?, ?, ?, ?, NOW(), ?)";
 
         try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
-            stmt.setInt(1, voto.getId_eleicao());
-            stmt.setInt(2, voto.getId_cargo());
-            stmt.setString(3, voto.getNumero_votado());
-            stmt.setString(4, voto.getTipo_voto());
-            stmt.setString(5, voto.getRegiao());
+            stmt.setInt(1, idEleitor);
+            stmt.setInt(2, voto.getId_eleicao());
+            stmt.setInt(3, voto.getId_cargo());
+            stmt.setString(4, voto.getNumero_votado());
+            stmt.setString(5, voto.getTipo_voto());
+            stmt.setString(6, voto.getRegiao());
 
             return stmt.executeUpdate() > 0;
 

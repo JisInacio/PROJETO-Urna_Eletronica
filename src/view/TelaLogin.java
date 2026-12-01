@@ -58,11 +58,7 @@ public class TelaLogin extends javax.swing.JFrame {
                         JOptionPane.INFORMATION_MESSAGE
                 );
 
-                // Cria a tela principal do sistema.
-                TelaSistema telaSistema = new TelaSistema();
-
-                // Exibe o nome do administrador autenticado.
-                telaSistema.setNomeUsuario(usuario.getNome());
+                TelaSistema telaSistema = new TelaSistema(usuario);
 
                 // Centraliza e exibe a tela principal.
                 telaSistema.setLocationRelativeTo(null);

@@ -82,7 +82,14 @@ public class TelaGerenciar extends javax.swing.JFrame {
         // definidas pelo próprio NetBeans.
     }
 
-    
+    public int getIdAdministradorLogado() {
+
+        if (telaSistema == null || telaSistema.getUsuarioLogado() == null) {
+            return -1;
+        }
+
+        return telaSistema.getUsuarioLogado().getId_usuario();
+    }
 
     
     
@@ -300,18 +307,22 @@ public class TelaGerenciar extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void botaoEditarAdministradorActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoEditarAdministradorActionPerformed
-        JOptionPane.showMessageDialog(this,
-                "A tela de edição de administradores será implementada na próxima etapa.",
-                "Editar administrador",
-                JOptionPane.INFORMATION_MESSAGE);
+        TelaEditarAdministrador tela = new TelaEditarAdministrador(this);
+
+        tela.setLocationRelativeTo(null);
+        tela.setVisible(true);
+
+        this.dispose();
         
     }//GEN-LAST:event_botaoEditarAdministradorActionPerformed
 
     private void botaoExcluirAdministradorActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoExcluirAdministradorActionPerformed
-        JOptionPane.showMessageDialog(this,
-                "A tela de exclusão de administradores será implementada na próxima etapa.",
-                "Excluir administrador",
-                JOptionPane.INFORMATION_MESSAGE);
+        TelaExcluirAdministrador tela = new TelaExcluirAdministrador(this, getIdAdministradorLogado());
+
+        tela.setLocationRelativeTo(null);
+        tela.setVisible(true);
+
+        this.dispose();
 
     }//GEN-LAST:event_botaoExcluirAdministradorActionPerformed
 
@@ -359,10 +370,12 @@ public class TelaGerenciar extends javax.swing.JFrame {
     }//GEN-LAST:event_botaoVisualizarCandidatosActionPerformed
 
     private void botaoCadastrarAdministradorActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoCadastrarAdministradorActionPerformed
-        JOptionPane.showMessageDialog(this,
-                "A tela de cadastro de administradores será implementada na próxima etapa.",
-                "Cadastrar administrador",
-                JOptionPane.INFORMATION_MESSAGE);
+        TelaCadastroAdministrador tela = new TelaCadastroAdministrador(this);
+
+        tela.setLocationRelativeTo(null);
+        tela.setVisible(true);
+
+        this.dispose();
 
     }//GEN-LAST:event_botaoCadastrarAdministradorActionPerformed
 

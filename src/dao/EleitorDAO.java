@@ -1,4 +1,3 @@
-
 package dao;
 
 import database.Conexao;
@@ -12,13 +11,12 @@ import java.util.ArrayList;
 
 public class EleitorDAO {
 
-    // Busca um eleitor pelo CPF ou titulo
+    // Busca um eleitor pelo CPF ou título
     public Eleitor buscarPorCpfTitulo(String cpfTitulo) {
 
         String sql = "SELECT * FROM eleitor WHERE cpf_titulo = ?";
 
-        try (Connection conexao = Conexao.getConexao();
-             PreparedStatement stmt = conexao.prepareStatement(sql)) {
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
             stmt.setString(1, cpfTitulo);
 
@@ -26,16 +24,14 @@ public class EleitorDAO {
 
                 if (resultado.next()) {
 
-                    Eleitor eleitor = new Eleitor(
-                        resultado.getInt("id_eleitor"),
-                        resultado.getString("nome"),
-                        resultado.getString("cpf_titulo"),
-                        resultado.getString("zona"),
-                        resultado.getString("secao"),
-                        resultado.getBoolean("status_voto")
+                    return new Eleitor(
+                            resultado.getInt("id_eleitor"),
+                            resultado.getString("nome"),
+                            resultado.getString("cpf_titulo"),
+                            resultado.getString("zona"),
+                            resultado.getString("secao"),
+                            resultado.getBoolean("status_voto")
                     );
-
-                    return eleitor;
                 }
             }
 
@@ -46,56 +42,58 @@ public class EleitorDAO {
         return null;
     }
 
-    // Atualiza o status do eleitor após votar
-    public boolean atualizarStatusVoto(int idEleitor) {
+    // Garante que todos os eleitores cadastrados estejam vinculados à
+    // eleição (tabela eleitor_eleicao). O voto exige esse vínculo.
+    // Quem já estava vinculado é ignorado.
+    public void vincularEleitoresNaEleicao(int idEleicao) throws SQLException {
 
-        String sql = "UPDATE eleitor SET status_voto = TRUE "
-                   + "WHERE id_eleitor = ? AND status_voto = FALSE";
+        String sql = "INSERT IGNORE INTO eleitor_eleicao "
+                + "(id_eleitor, id_eleicao) "
+                + "SELECT id_eleitor, ? FROM eleitor";
 
-        try (Connection conexao = Conexao.getConexao();
-             PreparedStatement stmt = conexao.prepareStatement(sql)) {
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
-            stmt.setInt(1, idEleitor);
-
-            return stmt.executeUpdate() > 0;
-
-        } catch (SQLException e) {
-            System.out.println("Erro ao atualizar eleitor: " + e.getMessage());
-            return false;
+            stmt.setInt(1, idEleicao);
+            stmt.executeUpdate();
         }
     }
-    
-    
-    public ArrayList<Eleitor> listarTodos() {
+
+    // Lista os eleitores indicando se já votaram NESTA eleição.
+    // "Já votou" = existe voto dele nesta eleição. Por isso uma eleição
+    // nova começa com todos liberados, sem precisar zerar nada.
+    public ArrayList<Eleitor> listarParaEleicao(int idEleicao)
+            throws SQLException {
 
         ArrayList<Eleitor> lista = new ArrayList<>();
 
-        String sql = "SELECT * FROM eleitor ORDER BY id_eleitor";
+        String sql = "SELECT e.id_eleitor, e.nome, e.cpf_titulo, "
+                + "e.zona, e.secao, "
+                + "EXISTS (SELECT 1 FROM voto v "
+                + "WHERE v.id_eleitor = e.id_eleitor "
+                + "AND v.id_eleicao = ?) AS ja_votou "
+                + "FROM eleitor e "
+                + "ORDER BY e.id_eleitor";
 
-        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
-            while (rs.next()) {
+            stmt.setInt(1, idEleicao);
 
-                Eleitor eleitor = new Eleitor(
-                        rs.getInt("id_eleitor"),
-                        rs.getString("nome"),
-                        rs.getString("cpf_titulo"),
-                        rs.getString("zona"),
-                        rs.getString("secao"),
-                        rs.getBoolean("status_voto")
-                );
+            try (ResultSet rs = stmt.executeQuery()) {
 
-                lista.add(eleitor);
+                while (rs.next()) {
+
+                    lista.add(new Eleitor(
+                            rs.getInt("id_eleitor"),
+                            rs.getString("nome"),
+                            rs.getString("cpf_titulo"),
+                            rs.getString("zona"),
+                            rs.getString("secao"),
+                            rs.getBoolean("ja_votou")
+                    ));
+                }
             }
-
-        } catch (SQLException e) {
-
-            System.out.println("Erro ao listar eleitores: " + e.getMessage());
         }
 
         return lista;
     }
-    
-    
-    
 }

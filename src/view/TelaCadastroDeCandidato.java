@@ -14,12 +14,10 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
     private model.Candidato candidatoEdicao;
     
     // Caminho da pasta de imagens configurado no computador.
-    private static final String PASTA_IMAGENS = System.getProperty(
-            "urna.pasta.imagens",
-            System.getProperty("user.home") + java.io.File.separator
-            + "PROJETO-URNA-ELETRONICA"
-            + java.io.File.separator + "Imagens"
-    );
+    private static final java.io.File PASTA_PROJETO = obterPastaProjeto();
+
+    private static final String PASTA_IMAGENS
+            = new java.io.File(PASTA_PROJETO, "Imagens").getAbsolutePath();
     
     private TelaSistema telaSistema;
 
@@ -27,6 +25,23 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
         initComponents();
 
         this.telaSistema = telaSistema;
+        
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+
+                if (telaGerenciar != null) {
+                    telaGerenciar.setLocationRelativeTo(null);
+                    telaGerenciar.setVisible(true);
+
+                } else if (telaSistema != null) {
+                    telaSistema.setLocationRelativeTo(null);
+                    telaSistema.setVisible(true);
+                }
+            }
+        });
 
         carregarCargos();
         carregarPartidos();
@@ -199,6 +214,21 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
         });
     }
     
+    private java.io.File obterArquivoFoto(String caminho) {
+
+        java.io.File arquivo = new java.io.File(caminho);
+
+        // Se o caminho já existir, utiliza diretamente.
+        if (arquivo.exists()) {
+            return arquivo;
+        }
+
+        // Tenta localizar o caminho relativo a partir da pasta do projeto.
+        return new java.io.File(
+                System.getProperty("user.dir"),
+                caminho
+        );
+    }
     
     private void exibirFoto(String caminho, javax.swing.JLabel label) {
 
@@ -207,8 +237,15 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
         }
 
         try {
-            java.awt.image.BufferedImage imagem
-                    = javax.imageio.ImageIO.read(new java.io.File(caminho));
+            java.io.File arquivo = resolverCaminhoImagem(caminho);
+            
+            if (!arquivo.exists()) {
+                JOptionPane.showMessageDialog(this,
+                        "Fotografia não encontrada: " + caminho);
+                return;
+            }
+
+            java.awt.image.BufferedImage imagem = javax.imageio.ImageIO.read(resolverCaminhoImagem(caminho));
 
             if (imagem == null) {
                 return;
@@ -430,8 +467,8 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
     // Valida o CPF por meio do cálculo dos dígitos verificadores.
     private boolean validarCPF(String cpf) {
 
-        cpf = cpf.replace(".", "").replace("-", "");
-
+        cpf = cpf.replaceAll("\\D", "");
+        
         if (cpf.length() != 11) {
             return false;
         }
@@ -1052,52 +1089,116 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
     }
 
     
-    private String salvarFotoNoDrive(java.io.File arquivo, boolean ehVice) throws java.io.IOException {
+    private String salvarFotoNoDrive(java.io.File arquivo, boolean ehVice)
+            throws java.io.IOException {
 
-        String pasta = ehVice ? "Vices" : "Candidatos";
+        java.io.File destino = new java.io.File(PASTA_IMAGENS);
 
-        java.io.File destino = new java.io.File(PASTA_IMAGENS, pasta);
-
-        // Cria a pasta caso ela ainda não exista.
         if (!destino.exists() && !destino.mkdirs()) {
             throw new java.io.IOException(
                     "Não foi possível criar a pasta: " + destino.getAbsolutePath()
             );
         }
 
-        // Verifica se a pasta está disponível para armazenamento.
         if (!destino.isDirectory() || !destino.canWrite()) {
             throw new java.io.IOException(
-                    "A pasta do Google Drive está indisponível ou sem permissão de escrita."
+                    "A pasta Imagens está indisponível ou sem permissão de escrita."
             );
         }
 
-        // Evita copiar novamente uma imagem que já está na pasta correta.
-        if (arquivo.getCanonicalFile().getParentFile().equals(destino.getCanonicalFile())) {
-            return arquivo.getAbsolutePath();
+        String nomeArquivo;
+
+        // Se a imagem já estiver dentro da pasta Imagens, não precisa copiá-la.
+        if (arquivo.getCanonicalFile().getParentFile()
+                .equals(destino.getCanonicalFile())) {
+
+            nomeArquivo = arquivo.getName();
+
+        } else {
+
+            String extensao = "";
+            int indicePonto = arquivo.getName().lastIndexOf(".");
+
+            if (indicePonto >= 0) {
+                extensao = arquivo.getName().substring(indicePonto);
+            }
+
+            nomeArquivo = "foto_"
+                    + java.util.UUID.randomUUID()
+                    + extensao;
+
+            java.io.File arquivoDestino = new java.io.File(destino, nomeArquivo);
+
+            java.nio.file.Files.copy(
+                    arquivo.toPath(),
+                    arquivoDestino.toPath()
+            );
         }
 
-        // Gera um nome exclusivo para evitar sobrescrever outras fotografias.
-        String extensao = "";
+        // O banco recebe somente o caminho relativo.
+        return "Imagens/" + nomeArquivo;
+    }
+    
+    private static java.io.File obterPastaProjeto() {
 
-        int indicePonto = arquivo.getName().lastIndexOf(".");
+        java.io.File pasta = new java.io.File(
+                System.getProperty("user.dir")
+        ).getAbsoluteFile();
 
-        if (indicePonto >= 0) {
-            extensao = arquivo.getName().substring(indicePonto);
+        for (int i = 0; i < 8 && pasta != null; i++) {
+
+            java.io.File imagens = new java.io.File(pasta, "Imagens");
+
+            if (imagens.isDirectory()) {
+                return pasta;
+            }
+
+            pasta = pasta.getParentFile();
         }
 
-        String nomeArquivo = (ehVice ? "vice_" : "candidato_")
-                + java.util.UUID.randomUUID()
-                + extensao;
+        return new java.io.File(System.getProperty("user.dir"))
+                .getAbsoluteFile();
+    }
 
-        java.io.File arquivoDestino = new java.io.File(destino, nomeArquivo);
+    private java.io.File resolverCaminhoImagem(String caminho) {
 
-        java.nio.file.Files.copy(
-                arquivo.toPath(),
-                arquivoDestino.toPath()
+        if (caminho == null || caminho.trim().isEmpty()) {
+            return null;
+        }
+
+        caminho = caminho.trim();
+
+        java.io.File original = new java.io.File(caminho);
+
+        // Aproveita o caminho antigo se ele ainda existir.
+        if (original.isAbsolute() && original.exists()) {
+            return original;
+        }
+
+        String normalizado = caminho.replace("\\", "/");
+
+        // Procura a pasta Imagens dentro de caminhos antigos.
+        int indice = normalizado.toLowerCase().lastIndexOf("/imagens/");
+
+        if (indice >= 0) {
+            normalizado = normalizado.substring(indice + 9);
+        } else if (normalizado.toLowerCase().startsWith("imagens/")) {
+            normalizado = normalizado.substring(8);
+        }
+
+        // Compatibilidade com as antigas pastas Candidatos e Vices.
+        if (normalizado.startsWith("Candidatos/")) {
+            normalizado = normalizado.substring("Candidatos/".length());
+        } else if (normalizado.startsWith("Vices/")) {
+            normalizado = normalizado.substring("Vices/".length());
+        }
+
+        java.io.File arquivo = new java.io.File(
+                PASTA_IMAGENS,
+                normalizado.replace("/", java.io.File.separator)
         );
 
-        return arquivoDestino.getAbsolutePath();
+        return arquivo;
     }
 
 
@@ -1143,27 +1244,19 @@ public class TelaCadastroDeCandidato extends javax.swing.JFrame {
             }
 
             // Salva a fotografia na pasta correspondente.
-            String caminhoSalvo = salvarFotoNoDrive(
-                    arquivo, label == labelFotoVice
-            );
-
+            String caminhoSalvo = salvarFotoNoDrive(arquivo, false);
+            
             // Calcula o tamanho da imagem sem alterar sua proporção.
             int largura = label.getWidth() - 4;
             int altura = label.getHeight() - 4;
 
-            double proporcao = Math.min(
-                    (double) largura / imagemOriginal.getWidth(),
-                    (double) altura / imagemOriginal.getHeight()
+            double proporcao = Math.min((double) largura / imagemOriginal.getWidth(), (double) altura / imagemOriginal.getHeight()
             );
 
             int novaLargura = Math.max(1, (int) (imagemOriginal.getWidth() * proporcao));
             int novaAltura = Math.max(1, (int) (imagemOriginal.getHeight() * proporcao));
 
-            java.awt.Image imagemRedimensionada = imagemOriginal.getScaledInstance(
-                    novaLargura,
-                    novaAltura,
-                    java.awt.Image.SCALE_SMOOTH
-            );
+            java.awt.Image imagemRedimensionada = imagemOriginal.getScaledInstance(novaLargura,novaAltura,java.awt.Image.SCALE_SMOOTH);
 
             // Atualiza a fotografia exibida na tela.
             label.setIcon(new javax.swing.ImageIcon(imagemRedimensionada));

@@ -66,6 +66,15 @@ public class TelaVotacao extends javax.swing.JFrame {
         this.telaSistema = telaSistema;
         initComponents();
         
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                voltarParaSistema();
+            }
+        });
+        
         botaoVoltarMenu.setVisible(false);
 
         atualizarNumero();
@@ -197,20 +206,14 @@ public class TelaVotacao extends javax.swing.JFrame {
 
             String senhaDigitada = new String(campoSenha.getPassword());
 
-            Usuario admin = usuarioDAO.autenticarAdmin(
-                    "admin",
-                    senhaDigitada
-            );
-
-            if (admin == null) {
-
+            // Aceita a senha de qualquer administrador cadastrado.
+            if (!votoDAO.verificarSenhaAdmin(senhaDigitada)) {
                 JOptionPane.showMessageDialog(
                         this,
                         "Senha incorreta.",
                         "Acesso negado",
                         JOptionPane.ERROR_MESSAGE
                 );
-
                 return;
             }
 
@@ -231,10 +234,11 @@ public class TelaVotacao extends javax.swing.JFrame {
 
     // Inicia a eleição.
     private void iniciarEleicao() {
+        
+        
 
         try {
-            ID_ELEICAO = votoDAO.buscarEleicaoAberta();
-
+            ID_ELEICAO = eleicaoDAO.abrirEleicaoAtual();
             if (ID_ELEICAO == -1) {
                 encerrarInterface("Não existe uma eleição aberta.");
                 return;
@@ -244,11 +248,19 @@ public class TelaVotacao extends javax.swing.JFrame {
                 encerrarInterface("Esta eleição não está aberta.");
                 return;
             }
+            
+            int quantidadeCandidatos = candidatoDAO.contarCandidatosAtivos();
+
+            if (quantidadeCandidatos == 0) {encerrarInterface("Não é possível iniciar a votação.\n"+ "Cadastre pelo menos um candidato ativo "+ "na eleição atual.");
+                return;
+            }
 
             if (listaCargos == null || listaCargos.isEmpty()) {
                 encerrarInterface("Não existem cargos cadastrados.");
                 return;
             }
+            
+            
 
             carregarEleitores();
 
@@ -269,21 +281,18 @@ public class TelaVotacao extends javax.swing.JFrame {
         }
     }
 
-    // Carrega os eleitores cadastrados.
-    private void carregarEleitores() {
+    // Carrega os eleitores da eleição aberta.
+    private void carregarEleitores() throws java.sql.SQLException {
 
-        listaEleitores = eleitorDAO.listarTodos();
+        eleitorDAO.vincularEleitoresNaEleicao(ID_ELEICAO);
 
-        if (listaEleitores == null) {
-            listaEleitores = new ArrayList<>();
-        }
+        listaEleitores = eleitorDAO.listarParaEleicao(ID_ELEICAO);
 
         listaEleitores.sort(
                 Comparator.comparingInt(Eleitor::getId_eleitor)
         );
 
         indiceEleitorAtual = 0;
-        
     }
 
     // Localiza o próximo eleitor que ainda não votou.
@@ -336,31 +345,10 @@ public class TelaVotacao extends javax.swing.JFrame {
         );
     }
 
-    // Marca o eleitor como alguém que já concluiu a votação.
+    // O voto já foi gravado com o id do eleitor, então ele já consta como
+    // "votou". Basta chamar o próximo.
     private void finalizarVotoEleitor() {
-
-        try {
-
-            if (!eleitorDAO.atualizarStatusVoto(
-                    eleitorAtual.getId_eleitor())) {
-
-                throw new java.sql.SQLException(
-                        "Não foi possível atualizar o status do eleitor."
-                );
-            }
-
-            iniciarProximoEleitor();
-
-        } catch (Exception e) {
-
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Erro ao atualizar a situação do eleitor:\n"
-                    + e.getMessage(),
-                    "Erro",
-                    JOptionPane.ERROR_MESSAGE
-            );
-        }
+        iniciarProximoEleitor();
     }
 
     // Avança para o próximo cargo.
@@ -414,7 +402,7 @@ public class TelaVotacao extends javax.swing.JFrame {
                 regiao
         );
 
-        if (!votoDAO.registrarVoto(voto)) {
+        if (!votoDAO.registrarVoto(voto, eleitorAtual.getId_eleitor())) {
             throw new java.sql.SQLException(
                     "O banco de dados não confirmou o registro do voto."
             );
@@ -653,7 +641,6 @@ public class TelaVotacao extends javax.swing.JFrame {
         }
     }
 
-    // Exibe as informações do candidato encontrado.
     private void mostrarCandidato(Candidato candidato) {
 
         jLabel6.setVisible(true);
@@ -665,6 +652,13 @@ public class TelaVotacao extends javax.swing.JFrame {
         labelCargoFoto.setVisible(true);
 
         labelNomeCandidato1.setText(candidato.getNome());
+
+        // Exibe o cargo do candidato abaixo da foto.
+        if (cargoAtual != null) {
+            labelCargoFoto.setText(cargoAtual.getNome());
+        } else {
+            labelCargoFoto.setText("Cargo não encontrado");
+        }
 
         try {
 
@@ -718,8 +712,16 @@ public class TelaVotacao extends javax.swing.JFrame {
 
         try {
 
+            java.io.File arquivoImagem = resolverCaminhoImagem(caminho);
+
+            if (arquivoImagem == null || !arquivoImagem.exists()) {
+                label.setIcon(null);
+                label.setText("Foto não encontrada");
+                return;
+            }
+
             java.awt.image.BufferedImage imagemOriginal
-                    = javax.imageio.ImageIO.read(new java.io.File(caminho));
+                    = javax.imageio.ImageIO.read(arquivoImagem);
 
             if (imagemOriginal == null) {
                 label.setIcon(null);
@@ -764,18 +766,13 @@ public class TelaVotacao extends javax.swing.JFrame {
                     Image.SCALE_SMOOTH
             );
 
-            label.setHorizontalAlignment(
-                    javax.swing.SwingConstants.CENTER
-            );
-
-            label.setVerticalAlignment(
-                    javax.swing.SwingConstants.CENTER
-            );
+            label.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+            label.setVerticalAlignment(javax.swing.SwingConstants.CENTER);
 
             label.setText("");
             label.setIcon(new ImageIcon(imagemRedimensionada));
 
-        } catch (java.io.IOException e) {
+        } catch (Exception e) {
 
             label.setIcon(null);
             label.setText("Erro ao carregar foto");
@@ -950,7 +947,63 @@ public class TelaVotacao extends javax.swing.JFrame {
     }
     
     
+    private static java.io.File obterPastaProjeto() {
 
+        java.io.File pasta = new java.io.File(
+                System.getProperty("user.dir")
+        ).getAbsoluteFile();
+
+        for (int i = 0; i < 8 && pasta != null; i++) {
+
+            java.io.File imagens = new java.io.File(pasta, "Imagens");
+
+            if (imagens.isDirectory()) {
+                return pasta;
+            }
+
+            pasta = pasta.getParentFile();
+        }
+
+        return new java.io.File(System.getProperty("user.dir"))
+                .getAbsoluteFile();
+    }
+
+    private java.io.File resolverCaminhoImagem(String caminho) {
+
+        if (caminho == null || caminho.trim().isEmpty()) {
+            return null;
+        }
+
+        caminho = caminho.trim();
+
+        java.io.File original = new java.io.File(caminho);
+
+        if (original.isAbsolute() && original.exists()) {
+            return original;
+        }
+
+        String normalizado = caminho.replace("\\", "/");
+
+        int indice = normalizado.toLowerCase().lastIndexOf("/imagens/");
+
+        if (indice >= 0) {
+            normalizado = normalizado.substring(indice + 9);
+        } else if (normalizado.toLowerCase().startsWith("imagens/")) {
+            normalizado = normalizado.substring(8);
+        }
+
+        // Reconhece os caminhos antigos.
+        if (normalizado.startsWith("Candidatos/")) {
+            normalizado = normalizado.substring("Candidatos/".length());
+        } else if (normalizado.startsWith("Vices/")) {
+            normalizado = normalizado.substring("Vices/".length());
+        }
+
+        return new java.io.File(
+                new java.io.File(obterPastaProjeto(), "Imagens"),
+                normalizado.replace("/", java.io.File.separator)
+        );
+    }
 
 
     @SuppressWarnings("unchecked")

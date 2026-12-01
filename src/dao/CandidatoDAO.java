@@ -1,4 +1,3 @@
-
 package dao;
 
 import database.Conexao;
@@ -9,9 +8,16 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import javax.swing.JOptionPane;
 
 public class CandidatoDAO {
+
+    // Subconsulta que devolve o ID da eleição atual: a mais recente
+    // que ainda não foi encerrada. Se todas estiverem encerradas,
+    // devolve NULL e nenhum candidato é encontrado.
+    private static final String ELEICAO_ATUAL
+            = "(SELECT id_eleicao FROM eleicao "
+            + "WHERE status <> 'ENCERRADA' "
+            + "ORDER BY id_eleicao DESC LIMIT 1)";
 
     // Monta um objeto Candidato a partir dos dados do banco
     private Candidato montarCandidato(ResultSet rs) throws SQLException {
@@ -38,14 +44,15 @@ public class CandidatoDAO {
         );
     }
 
-    // Busca candidato pelo número e cargo
-    public Candidato buscarPorNumero(String numero, int idCargo) throws SQLException {
+    // Busca candidato pelo número e cargo, na eleição aberta.
+    public Candidato buscarPorNumero(String numero, int idCargo)
+            throws SQLException {
 
         String sql = "SELECT * FROM candidato "
-                + "WHERE numero = ? AND id_cargo = ? AND ativo = TRUE";
+                + "WHERE numero = ? AND id_cargo = ? AND ativo = TRUE "
+                + "AND id_eleicao = " + ELEICAO_ATUAL;
 
-        try (Connection conexao = Conexao.getConexao();
-             PreparedStatement stmt = conexao.prepareStatement(sql)) {
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
             stmt.setString(1, numero);
             stmt.setInt(2, idCargo);
@@ -60,12 +67,15 @@ public class CandidatoDAO {
 
         return null;
     }
-    
-    // Verifica se o número já está cadastrado naquele cargo.
-    public boolean numeroJaCadastrado(String numero, int idCargo) throws SQLException {
+
+    // Verifica se o número já está cadastrado naquele cargo,
+    // dentro da eleição aberta.
+    public boolean numeroJaCadastrado(String numero, int idCargo)
+            throws SQLException {
 
         String sql = "SELECT id_candidato FROM candidato "
-                + "WHERE numero = ? AND id_cargo = ?";
+                + "WHERE numero = ? AND id_cargo = ? "
+                + "AND id_eleicao = " + ELEICAO_ATUAL;
 
         try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
@@ -77,14 +87,16 @@ public class CandidatoDAO {
             }
         }
     }
-    
-    // Verifica se outro candidato já utiliza esse número no mesmo cargo.
+
+    // Verifica se outro candidato já utiliza esse número no mesmo
+    // cargo, dentro da eleição aberta.
     public boolean numeroJaCadastrado(
             String numero, int idCargo, int idCandidato) throws SQLException {
 
         String sql = "SELECT id_candidato FROM candidato "
                 + "WHERE numero = ? AND id_cargo = ? "
-                + "AND id_candidato <> ?";
+                + "AND id_candidato <> ? "
+                + "AND id_eleicao = " + ELEICAO_ATUAL;
 
         try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
@@ -97,12 +109,14 @@ public class CandidatoDAO {
             }
         }
     }
-    
-    // Verifica se o CPF já está cadastrado.
-    public boolean cpfJaCadastrado(String cpf, int idCandidato) throws SQLException {
+
+    // Verifica se o CPF já está cadastrado na eleição aberta.
+    public boolean cpfJaCadastrado(String cpf, int idCandidato)
+            throws SQLException {
 
         String sql = "SELECT id_candidato FROM candidato "
-                + "WHERE cpf = ? AND id_candidato <> ?";
+                + "WHERE cpf = ? AND id_candidato <> ? "
+                + "AND id_eleicao = " + ELEICAO_ATUAL;
 
         try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
@@ -115,16 +129,14 @@ public class CandidatoDAO {
         }
     }
 
-    // Lista todos os candidatos
+    // Lista todos os candidatos (de todas as eleições)
     public ArrayList<Candidato> listarTodos() throws SQLException {
 
         ArrayList<Candidato> lista = new ArrayList<>();
 
         String sql = "SELECT * FROM candidato";
 
-        try (Connection conexao = Conexao.getConexao();
-             PreparedStatement stmt = conexao.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
 
             while (rs.next()) {
                 lista.add(montarCandidato(rs));
@@ -134,36 +146,23 @@ public class CandidatoDAO {
         return lista;
     }
 
-   
-        
-// Cadastra um candidato na eleição que estiver aberta.
-public void cadastrar(Candidato candidato) throws SQLException {
+    // Cadastra um candidato na eleição que estiver aberta.
+    public void cadastrar(Candidato candidato) throws SQLException {
 
-        String sqlEleicao
-                = "SELECT id_eleicao FROM eleicao WHERE status = 'ABERTA'";
+        // Se a eleição foi criada no banco e ainda não foi aberta,
+        // ela é aberta aqui automaticamente.
+        int idEleicao = new EleicaoDAO().abrirEleicaoAtual();
 
-        int idEleicao;
-
-        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmtEleicao = conexao.prepareStatement(sqlEleicao); ResultSet rs = stmtEleicao.executeQuery()) {
-
-            if (!rs.next()) {
-                throw new SQLException("Não existe nenhuma eleição aberta.");
-            }
-
-            idEleicao = rs.getInt("id_eleicao");
-
-            if (rs.next()) {
-                throw new SQLException(
-                        "Existe mais de uma eleição aberta. "
-                        + "Deixe apenas uma aberta para realizar o cadastro."
-                );
-            }
+        if (idEleicao == -1) {
+            throw new SQLException(
+                    "Não existe nenhuma eleição. "
+                    + "Crie uma eleição antes de cadastrar candidatos.");
         }
 
         String sql = "insert into candidato "
-            + "(numero, nome, cpf, id_partido, id_cargo, "
-            + "caminho_foto, nome_vice, caminho_foto_vice, ativo) "
-            + "values (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "(numero, nome, cpf, id_partido, id_cargo, id_eleicao, "
+                + "caminho_foto, nome_vice, caminho_foto_vice, ativo) "
+                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
@@ -173,7 +172,6 @@ public void cadastrar(Candidato candidato) throws SQLException {
             stmt.setInt(4, candidato.getId_partido());
             stmt.setInt(5, candidato.getId_cargo());
             stmt.setInt(6, idEleicao);
-
             stmt.setString(7, candidato.getCaminho_foto());
 
             if (candidato.getVice() != null) {
@@ -190,10 +188,6 @@ public void cadastrar(Candidato candidato) throws SQLException {
         }
     }
 
-
-
-
-
     // Atualiza os dados de um candidato
     public void atualizar(Candidato candidato) throws SQLException {
 
@@ -203,8 +197,7 @@ public void cadastrar(Candidato candidato) throws SQLException {
                 + "caminho_foto_vice = ?, ativo = ? "
                 + "WHERE id_candidato = ?";
 
-        try (Connection conexao = Conexao.getConexao();
-             PreparedStatement stmt = conexao.prepareStatement(sql)) {
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
             stmt.setString(1, candidato.getNumero());
             stmt.setString(2, candidato.getNome());
@@ -234,39 +227,59 @@ public void cadastrar(Candidato candidato) throws SQLException {
         String sql = "UPDATE candidato SET ativo = FALSE "
                 + "WHERE id_candidato = ?";
 
-        try (Connection conexao = Conexao.getConexao();
-             PreparedStatement stmt = conexao.prepareStatement(sql)) {
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
             stmt.setInt(1, idCandidato);
             stmt.executeUpdate();
         }
     }
-    
-    public int proximoId() throws SQLException {
 
-    String sql = "SELECT COALESCE(MAX(id_candidato), 0) + 1 AS proximo_id FROM candidato";
+    // Exclui definitivamente um candidato do banco de dados.
+    // Só exclui se ele ainda NÃO recebeu votos válidos; caso contrário,
+    // os votos dele ficariam sem candidato nos resultados.
+    // Devolve true se apagou e false se não apagou.
+    public boolean excluir(int idCandidato) throws SQLException {
 
-    try (Connection conexao = Conexao.getConexao();
-         PreparedStatement stmt = conexao.prepareStatement(sql);
-         ResultSet rs = stmt.executeQuery()) {
+        String sql = "DELETE FROM candidato "
+                + "WHERE id_candidato = ? "
+                + "AND NOT EXISTS ("
+                + "SELECT 1 FROM voto v "
+                + "WHERE v.id_eleicao = candidato.id_eleicao "
+                + "AND v.id_cargo = candidato.id_cargo "
+                + "AND v.numero_votado = candidato.numero "
+                + "AND v.tipo_voto = 'VALIDO')";
 
-        if (rs.next()) {
-            return rs.getInt("proximo_id");
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql)) {
+
+            stmt.setInt(1, idCandidato);
+
+            return stmt.executeUpdate() > 0;
         }
     }
+
+    public int proximoId() throws SQLException {
+
+        String sql = "SELECT COALESCE(MAX(id_candidato), 0) + 1 "
+                + "AS proximo_id FROM candidato";
+
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
+
+            if (rs.next()) {
+                return rs.getInt("proximo_id");
+            }
+        }
 
         return 1;
     }
-    
-    // Conta os candidatos que estão ativos.
+
+    // Conta os candidatos ativos da eleição aberta.
     public int contarCandidatosAtivos() throws SQLException {
 
         String sql = "SELECT COUNT(*) AS quantidade "
-                   + "FROM candidato WHERE ativo = TRUE";
+                + "FROM candidato WHERE ativo = TRUE "
+                + "AND id_eleicao = " + ELEICAO_ATUAL;
 
-        try (Connection conexao = Conexao.getConexao();
-             PreparedStatement stmt = conexao.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
 
             if (rs.next()) {
                 return rs.getInt("quantidade");
@@ -276,18 +289,17 @@ public void cadastrar(Candidato candidato) throws SQLException {
         return 0;
     }
 
-    // Conta os candidatos ativos que possuem vice cadastrado.
+    // Conta os candidatos ativos da eleição aberta que possuem vice.
     public int contarCandidatosComVice() throws SQLException {
 
         String sql = "SELECT COUNT(*) AS quantidade "
-                   + "FROM candidato "
-                   + "WHERE ativo = TRUE "
-                   + "AND (nome_vice IS NOT NULL "
-                   + "OR caminho_foto_vice IS NOT NULL)";
+                + "FROM candidato "
+                + "WHERE ativo = TRUE "
+                + "AND id_eleicao = " + ELEICAO_ATUAL + " "
+                + "AND (nome_vice IS NOT NULL "
+                + "OR caminho_foto_vice IS NOT NULL)";
 
-        try (Connection conexao = Conexao.getConexao();
-             PreparedStatement stmt = conexao.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
+        try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
 
             if (rs.next()) {
                 return rs.getInt("quantidade");
@@ -296,8 +308,8 @@ public void cadastrar(Candidato candidato) throws SQLException {
 
         return 0;
     }
-    
-    // Lista os cargos para preencher o filtro.
+
+    // Lista os cargos (da eleição aberta) para preencher o filtro.
     public ArrayList<String> listarCargosParaFiltro() throws SQLException {
 
         ArrayList<String> lista = new ArrayList<>();
@@ -305,6 +317,7 @@ public void cadastrar(Candidato candidato) throws SQLException {
         String sql = "SELECT DISTINCT ca.nome_cargo "
                 + "FROM cargo ca "
                 + "INNER JOIN candidato c ON c.id_cargo = ca.id_cargo "
+                + "WHERE c.id_eleicao = " + ELEICAO_ATUAL + " "
                 + "ORDER BY ca.nome_cargo";
 
         try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
@@ -317,7 +330,7 @@ public void cadastrar(Candidato candidato) throws SQLException {
         return lista;
     }
 
-// Lista os partidos para preencher o filtro.
+    // Lista os partidos (da eleição aberta) para preencher o filtro.
     public ArrayList<String> listarPartidosParaFiltro() throws SQLException {
 
         ArrayList<String> lista = new ArrayList<>();
@@ -325,6 +338,7 @@ public void cadastrar(Candidato candidato) throws SQLException {
         String sql = "SELECT DISTINCT p.sigla, p.nome_partido "
                 + "FROM partido p "
                 + "INNER JOIN candidato c ON c.id_partido = p.id_partido "
+                + "WHERE c.id_eleicao = " + ELEICAO_ATUAL + " "
                 + "ORDER BY p.sigla";
 
         try (Connection conexao = Conexao.getConexao(); PreparedStatement stmt = conexao.prepareStatement(sql); ResultSet rs = stmt.executeQuery()) {
@@ -338,7 +352,7 @@ public void cadastrar(Candidato candidato) throws SQLException {
         return lista;
     }
 
-    // Busca os candidatos aplicando pesquisa e filtros.
+    // Busca os candidatos da eleição aberta aplicando pesquisa e filtros.
     public ArrayList<Object[]> listarParaTabela(
             String pesquisa, String cargo, String partido) throws SQLException {
 
@@ -352,6 +366,7 @@ public void cadastrar(Candidato candidato) throws SQLException {
                 + "INNER JOIN partido p ON c.id_partido = p.id_partido "
                 + "INNER JOIN cargo ca ON c.id_cargo = ca.id_cargo "
                 + "WHERE c.ativo = TRUE "
+                + "AND c.id_eleicao = " + ELEICAO_ATUAL + " "
                 + "AND (c.nome LIKE ? OR c.numero LIKE ?) "
                 + "AND (? = 'Todos' OR ca.nome_cargo = ?) "
                 + "AND (? = 'Todos' OR CONCAT(p.sigla, ' - ', "
@@ -390,8 +405,6 @@ public void cadastrar(Candidato candidato) throws SQLException {
         return lista;
     }
 
-    
-    
     // Busca um candidato pelo seu ID.
     public Candidato buscarPorId(int idCandidato) throws SQLException {
 
@@ -412,6 +425,4 @@ public void cadastrar(Candidato candidato) throws SQLException {
 
         return null;
     }
-
-
 }

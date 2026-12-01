@@ -8,6 +8,9 @@ public class TelaSistema extends javax.swing.JFrame {
     
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(TelaSistema.class.getName());
 
+    
+    private model.Usuario usuarioLogado;
+    
     // Consulta o banco de dados e atualiza os indicadores da tela.
     public void atualizarIndicadores() {
 
@@ -41,8 +44,18 @@ public class TelaSistema extends javax.swing.JFrame {
     }
     
     public TelaSistema() {
+        this(null);
+    }
+
+    public TelaSistema(model.Usuario usuario) {
         initComponents();
-        
+
+        this.usuarioLogado = usuario;
+
+        if (usuario != null) {
+            labelNomeUsuario.setText(usuario.getNome());
+        }
+
         // Organiza a aparência e o cursor dos botões.
         javax.swing.JButton[] botoes = {
             botaoCadastrarCandidato,
@@ -60,9 +73,15 @@ public class TelaSistema extends javax.swing.JFrame {
             botao.setOpaque(false);
             botao.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
         }
-        
+
         atualizarIndicadores();
 
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentShown(java.awt.event.ComponentEvent e) {
+                atualizarIndicadores();
+            }
+        });
     }
     
     
@@ -71,7 +90,9 @@ public class TelaSistema extends javax.swing.JFrame {
     }
 
     
-    
+    public model.Usuario getUsuarioLogado() {
+        return usuarioLogado;
+    }
 
     
     @SuppressWarnings("unchecked")
@@ -806,12 +827,43 @@ public class TelaSistema extends javax.swing.JFrame {
 
     private void botaoIrVotacaoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoIrVotacaoActionPerformed
 
-        TelaVotacao tela = new TelaVotacao(this);
+        try {
 
-        tela.setLocationRelativeTo(null);
-        tela.setVisible(true);
+            CandidatoDAO candidatoDAO = new CandidatoDAO();
 
-        this.setVisible(false);
+            int quantidade = candidatoDAO.contarCandidatosAtivos();
+
+            if (quantidade == 0) {
+
+                javax.swing.JOptionPane.showMessageDialog(
+                        this,
+                        "Não é possível iniciar a votação.\n\n"
+                        + "Cadastre pelo menos um candidato ativo "
+                        + "na eleição atual.",
+                        "Votação indisponível",
+                        javax.swing.JOptionPane.WARNING_MESSAGE
+                );
+
+                return;
+            }
+
+            TelaVotacao tela = new TelaVotacao(this);
+
+            tela.setLocationRelativeTo(null);
+            tela.setVisible(true);
+
+            this.setVisible(false);
+
+        } catch (java.sql.SQLException e) {
+
+            javax.swing.JOptionPane.showMessageDialog(
+                    this,
+                    "Não foi possível verificar os candidatos.\n\n"
+                    + e.getMessage(),
+                    "Erro ao iniciar votação",
+                    javax.swing.JOptionPane.ERROR_MESSAGE
+            );
+        }
 
 
 
@@ -861,7 +913,13 @@ public class TelaSistema extends javax.swing.JFrame {
     }//GEN-LAST:event_botaoGerenciarActionPerformed
 
     private void botaoGerarRelatorioActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_botaoGerarRelatorioActionPerformed
-        // TODO add your handling code here:
+        TelaRelatorio tela = new TelaRelatorio(this);
+
+        tela.setLocationRelativeTo(null);
+        tela.setVisible(true);
+
+        this.setVisible(false);
+
     }//GEN-LAST:event_botaoGerarRelatorioActionPerformed
 
     /**
